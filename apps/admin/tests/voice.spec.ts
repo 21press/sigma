@@ -1,6 +1,7 @@
 // §19.4 voice input: the setting is on by default (owner), and the live preview follows the unsaved toggle:
 // on shows the mic in the preview's AI chat, off hides it. A fake SpeechRecognition stands in for the browser's.
 import { expect, test } from '@playwright/test';
+import { openPreview } from './preview';
 
 test( 'Voice input is on by default; switching it off hides the mic in the live preview', async ( { page } ) => {
 	await page.addInitScript( () => {
@@ -18,7 +19,7 @@ test( 'Voice input is on by default; switching it off hides the mic in the live 
 	await expect( page.getByRole( 'heading', { name: 'Voice input', exact: true } ) ).toBeVisible();
 
 	const host = page.locator( 'sigma-chat' );
-	await expect( host.locator( '#da-panel' ) ).toBeVisible();
+	await openPreview( page );
 	await host.locator( '.da-option--bot' ).click();
 	await expect( host.locator( '.da-composer__mic' ) ).toBeVisible();
 

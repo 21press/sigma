@@ -21,6 +21,30 @@ type Win = Window & { SigmaWidget?: Record< string, unknown >; __daBooted?: 1 };
  */
 export const pickedThumbs = new Map< number, string >();
 
+/** The open panel's width (the widget's .da-panel) and the space kept between it and the page content. */
+const PANEL_WIDTH = 380;
+const PANEL_GAP = 16;
+
+/**
+ * Whether the open preview panel fits beside the page content without covering any of it. The content edge is
+ * measured (cards and the side column), so the wp-admin menu, folded or not, is accounted for.
+ */
+export function panelFits( side: 'left' | 'right', offsetX: number ): boolean {
+	const body = document.querySelector< HTMLElement >( '.plugin__body' );
+	if ( ! body ) return false;
+	const boxes = Array.from( body.querySelectorAll< HTMLElement >( '.card, .columns__aside' ) )
+		.map( ( el ) => el.getBoundingClientRect() )
+		.filter( ( r ) => r.width > 0 );
+	if ( ! boxes.length ) {
+		const r = body.getBoundingClientRect();
+		const cs = getComputedStyle( body );
+		boxes.push( new DOMRect( r.left + parseFloat( cs.paddingLeft ), r.top, r.width - parseFloat( cs.paddingLeft ) - parseFloat( cs.paddingRight ), r.height ) );
+	}
+	const offset = Math.max( 0, offsetX );
+	if ( side === 'left' ) return offset + PANEL_WIDTH + PANEL_GAP <= Math.min( ...boxes.map( ( r ) => r.left ) );
+	return document.documentElement.clientWidth - offset - PANEL_WIDTH - PANEL_GAP >= Math.max( ...boxes.map( ( r ) => r.right ) );
+}
+
 /** Whether the preview chat box has drawn its launcher. */
 function launcherDrawn(): boolean {
 	return !! document.querySelector( 'body > sigma-chat' )?.shadowRoot?.querySelector( '.da-launcher' );
@@ -162,6 +186,8 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 			teaser: { enabled: false },
 			i18n: window.SigmaAdmin.widgetI18n ?? {}, // The chat box's strings in the site's language (§19.3).
 			preview: config,
+			// The open preview never covers the settings: where it doesn't fit beside them, it starts closed (launcher only).
+			preview_closed: ! panelFits( s.position === 'left' ? 'left' : 'right', s.offset_x ),
 		};
 		// The open panel stops below Sigma's header (wp-admin bar + top bar), so on a short screen it never covers the
 		// header's controls (the light/dark switcher). Set before the widget loads; it inherits into its shadow root.
