@@ -116,3 +116,21 @@ test( 'light and dark (the switcher, clicked): the note and hint text are readab
 		for ( const x of r ) expect( x, look ).toBeGreaterThanOrEqual( 4.5 );
 	}
 } );
+
+test( 'narrow screen: the tab bar scrolls so the current tab (Advanced, the last) is in view @mobile', async ( { page } ) => {
+	await page.setViewportSize( { width: 390, height: 844 } );
+	await page.goto( '/?screen=settings#advanced' );
+	const cur = page.locator( '.tabs__tab--current' );
+	await expect( cur ).toHaveText( 'Advanced' );
+	const inNav = () =>
+		page.evaluate( () => {
+			const n = document.querySelector( '.tabs--nav' )!.getBoundingClientRect();
+			const c = document.querySelector( '.tabs__tab--current' )!.getBoundingClientRect();
+			return c.left >= n.left - 0.5 && c.right <= n.right + 0.5;
+		} );
+	await expect.poll( inNav ).toBe( true );
+	await page.locator( '.tabs--nav' ).evaluate( ( el ) => ( el.scrollLeft = 0 ) );
+	await page.evaluate( () => ( location.hash = '#chat-box' ) );
+	await expect( cur ).toHaveText( 'Chat box' );
+	await expect.poll( inNav ).toBe( true );
+} );

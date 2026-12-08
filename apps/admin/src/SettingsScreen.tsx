@@ -76,6 +76,16 @@ export function SettingsScreen() {
 
 	const clearSaved = useCallback( () => setSaved( '' ), [] );
 
+	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (Advanced is last).
+	useEffect( () => {
+		const nav = document.querySelector< HTMLElement >( '.tabs--nav' );
+		const cur = nav?.querySelector< HTMLElement >( '.tabs__tab--current' );
+		if ( ! nav || ! cur ) return;
+		const n = nav.getBoundingClientRect();
+		const c = cur.getBoundingClientRect();
+		if ( c.left < n.left || c.right > n.right ) nav.scrollLeft += c.left - n.left - ( n.width - c.width ) / 2;
+	}, [ view, data ] );
+
 	if ( ! data ) {
 		return <SettingsLoading error={ error } onRetry={ retry } />;
 	}
