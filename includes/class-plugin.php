@@ -52,6 +52,7 @@ final class Plugin {
 		add_action( 'init', array( self::class, 'maybe_version_change' ), 20 );
 		add_action( 'init', array( self::class, 'load_textdomain' ) );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
+		Abilities\Abilities::hooks(); // §20: WordPress abilities for AI agents.
 		add_action( 'wp_enqueue_scripts', array( Widget::class, 'enqueue' ) );
 		add_action( self::CRON_PURGE, array( Privacy::class, 'purge' ) );
 		add_action( Privacy::CRON_MORE, array( Privacy::class, 'purge' ) );

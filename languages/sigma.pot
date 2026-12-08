@@ -45,6 +45,734 @@ msgstr ""
 msgid "https://21press.com"
 msgstr ""
 
+#: includes/abilities/class-abilities.php:97
+msgid "Sigma: overview"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:97
+msgid "Start here: the state of the Sigma help desk and what an agent can do."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:98
+msgid "Sigma: settings"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:98
+msgid "Read and change every Sigma setting; set write-only secrets."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:99
+msgid "Sigma: AI agent"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:99
+msgid "Models, instructions, status and a preview of the AI help desk."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:100
+msgid "Sigma: knowledge base"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:100
+msgid "Knowledge entries the AI answers from, and the corpus of docs."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:101
+msgid "Sigma: conversations"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:101
+msgid "Visitor conversations: read, find by email, retry handoff emails, delete."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:102
+msgid "Sigma: mail"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:102
+msgid "Check the mail connection and send a test email to the support address."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:103
+msgid "Sigma: team"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:103
+msgid "Who can be on the support team, and their avatars."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:104
+msgid "Sigma: security and usage"
+msgstr ""
+
+#: includes/abilities/class-abilities.php:104
+msgid "Cloudflare Turnstile, Cloudflare IP ranges and AI usage."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:355
+msgid "Page, from 1."
+msgstr ""
+
+#. translators: %d: maximum.
+#: includes/abilities/class-abilities.php:363
+msgid "Items per page, at most %d."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:381
+msgid "Whether the secret is set."
+msgstr ""
+
+#: includes/abilities/class-abilities.php:382
+#: includes/abilities/class-settings-abilities.php:125
+msgid "Where it comes from."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:32
+msgid "The instructions in use (the default when none are saved)."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:33
+msgid "Whether these are the default instructions."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:34
+msgid "The default instructions; {bot_name}, {product} and {pricing_url} are filled in when answering."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:35
+msgid "The protected system rules, read-only."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:36
+msgid "Most characters."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:42
+msgid "List AI models"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:43
+msgid "The AI providers and their models, with the chosen provider and model. Change them with sigma/update-settings (provider, anthropic_model, openai_model)."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:48
+msgid "Chosen provider."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:49
+msgid "Chosen model."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:57
+msgid "Get the AI instructions"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:58
+msgid "The editable instructions, the default text and the protected system rules (read-only)."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:65
+msgid "Update the AI instructions"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:66
+msgid "Save new instructions for the AI (plain text, at most 4,000 characters). Try them first with sigma/ask-preview and its `instructions` input."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:71
+msgid "The instructions. Empty puts the default back."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:79
+msgid "Reset the AI instructions"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:80
+msgid "Put the default instructions back. The saved custom text is lost."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:87
+msgid "Check whether the AI can answer"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:88
+msgid "Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, provider_not_allowed, no_sources or no_key. For a real answer, use sigma/ask-preview."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:93
+#: includes/abilities/class-overview-abilities.php:40
+msgid "Whether the AI can answer now."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:94
+msgid "Why not; empty when ready."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:95
+msgid "Provider."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:96
+#: includes/abilities/class-ai-abilities.php:143
+msgid "Model."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:104
+msgid "Ask the Sigma AI a question (preview)"
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:105
+msgid "Ask the AI a question the way a visitor would, optionally with draft instructions, and get its answer as plain text with the links and knowledge entries it used. Costs real tokens and counts in usage, but is not saved as a conversation. 20 an hour per user."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:111
+msgid "The question."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:117
+msgid "Draft instructions to try instead of the saved ones."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:121
+msgid "Who said it."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:122
+msgid "What was said."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:127
+msgid "Earlier turns, oldest first; the last 6 are used."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:136
+msgid "The answer, plain text with Markdown; never HTML to render."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:138
+msgid "Whether the AI answered from the docs or knowledge."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:139
+msgid "Whether the AI offered a human."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:146
+msgid "Estimated cost, USD."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:31
+#: includes/abilities/class-conversation-abilities.php:35
+msgid "Conversation uuid."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:34
+#: includes/abilities/class-conversation-abilities.php:143
+msgid "Conversation id."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:41
+msgid "Message id."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:42
+msgid "visitor, ai, agent or system."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:43
+msgid "The text; AI answers are plain text with Markdown, never HTML to render."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:45
+msgid "When, UTC."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:51
+msgid "List conversations"
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:52
+msgid "A page of visitor conversations, newest activity first, with a status filter and a search in emails, names, pages and messages."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:59
+msgid "Which conversations."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:65
+msgid "Words to look for."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:71
+msgid "Matching conversations."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:72
+#: includes/abilities/class-conversation-abilities.php:96
+#: includes/abilities/class-knowledge-abilities.php:77
+msgid "Pages."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:82
+msgid "Get a conversation"
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:83
+msgid "A conversation and a page of its messages, oldest first, each with the knowledge entries it cited."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:95
+msgid "Messages in all."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:103
+msgid "Find conversations by email"
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:104
+msgid "Every conversation of a visitor email, for privacy requests (export or erase)."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:109
+msgid "The visitor email."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:117
+msgid "Retry a handoff email"
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:118
+msgid "Send the support email of a conversation's handoff again, to the configured support address."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:127
+#: includes/abilities/class-mail-abilities.php:50
+msgid "Whether it was sent."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:128
+msgid "sent or failed."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:129
+msgid "The mail error, when it failed."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:136
+msgid "Delete conversations"
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:137
+msgid "Delete up to 100 conversations by id, with all their messages, for good. This cannot be undone."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:145
+msgid "Conversation ids (see sigma/list-conversations), 1 to 100."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:155
+msgid "Ids deleted."
+msgstr ""
+
+#: includes/abilities/class-conversation-abilities.php:156
+msgid "Ids that did not exist."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:29
+#: includes/abilities/class-knowledge-abilities.php:32
+#: includes/abilities/class-knowledge-abilities.php:151
+#: includes/abilities/class-knowledge-abilities.php:166
+#: includes/abilities/class-knowledge-abilities.php:224
+msgid "Entry id."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:33
+#: includes/abilities/class-knowledge-abilities.php:225
+msgid "Title."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:34
+msgid "active (the AI uses it) or draft."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:35
+msgid "Where it came from."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:38
+msgid "When it was imported, UTC."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:40
+msgid "Last change, UTC."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:41
+msgid "Words."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:42
+msgid "The text."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:46
+msgid "Title, at most 200 characters."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:47
+msgid "The text, Markdown or plain, at most 1 MB."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:48
+msgid "active: the AI answers from it; draft: kept but not used."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:49
+msgid "Where it came from (a note or URL), optional."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:52
+msgid "Words in active entries."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:54
+msgid "Whether the corpus has been built."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:57
+msgid "List knowledge entries"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:58
+msgid "A page of knowledge entries (without their text), newest change first, with counts per status. The AI answers from active entries."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:64
+msgid "Which entries."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:70
+msgid "Words in the title or text."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:76
+msgid "Matching entries."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:84
+msgid "Get a knowledge entry"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:85
+msgid "One knowledge entry with its full text."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:96
+msgid "Create a knowledge entry"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:97
+msgid "Add a knowledge entry: first-hand facts the AI treats as the truth (prices, policies, how-tos). Draft unless status is active."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:116
+msgid "Update a knowledge entry"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:117
+msgid "Change the title, text, status or source of a knowledge entry. Only the fields given change."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:140
+msgid "Delete a knowledge entry"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:141
+msgid "Delete a knowledge entry for good (no trash)."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:150
+msgid "Deleted."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:158
+msgid "Activate, draft or delete knowledge entries"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:159
+msgid "Make up to 500 entries active, move them to draft, or delete them for good."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:164
+msgid "What to do."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:168
+msgid "Entry ids, 1 to 500."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:186
+msgid "Import knowledge files"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:187
+msgid "Import up to 50 .md or .txt files (UTF-8, 1 MB each). Each becomes an entry; a title that matches an existing entry replaces its text."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:195
+msgid "File name, ending in .md or .txt."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:196
+msgid "Title (default: the file name)."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:197
+msgid "The file text."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:202
+msgid "Files, 1 to 50."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:207
+msgid "New entries active (default: draft)."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:215
+msgid "List knowledge titles"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:216
+msgid "The id and title of every knowledge entry, any status."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:235
+msgid "Get the corpus status"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:236
+msgid "The corpus the AI answers from: whether it is built, its sources and documents, its size against the budget, and whether a rebuild is pending."
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:243
+msgid "Rebuild the corpus"
+msgstr ""
+
+#: includes/abilities/class-knowledge-abilities.php:244
+msgid "Rebuild the corpus now, in WP-Cron. It also rebuilds by itself after content changes."
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:30
+msgid "Check the SMTP connection"
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:31
+msgid "Connect to the saved SMTP server step by step (DNS, connect, TLS, login) without sending anything, and report each step."
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:36
+msgid "Whether every step passed."
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:44
+#: build/admin/admin.js:4736
+msgid "Send a test email"
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:45
+msgid "Send a test email to the configured support address, the way handoffs go. Never to another address. 5 an hour per user."
+msgstr ""
+
+#: includes/abilities/class-mail-abilities.php:51
+msgid "The support address it went to."
+msgstr ""
+
+#: includes/abilities/class-overview-abilities.php:30
+msgid "Get the Sigma overview"
+msgstr ""
+
+#: includes/abilities/class-overview-abilities.php:31
+msgid "Start here. The state of the Sigma help desk: version, whether the chat box and AI are on, provider and model, API key status (never the key), mail and Turnstile health, warnings and admin notices, knowledge counts, this month's AI usage, and the other Sigma abilities by category."
+msgstr ""
+
+#: includes/abilities/class-overview-abilities.php:36
+msgid "Sigma version."
+msgstr ""
+
+#: includes/abilities/class-overview-abilities.php:37
+msgid "Whether visitors see the chat box."
+msgstr ""
+
+#: includes/abilities/class-overview-abilities.php:41
+msgid "Why it cannot answer: ai_off, provider_not_allowed, no_sources, no_key; empty when ready."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:30
+msgid "Test the Turnstile keys"
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:31
+msgid "Check the saved Cloudflare Turnstile keys with Cloudflare. Turnstile can be switched on (turnstile_enabled) only after this passes."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:36
+msgid "Whether Cloudflare accepted the secret."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:44
+msgid "Refresh Cloudflare IP ranges"
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:45
+msgid "Download Cloudflare's current IP ranges, used to find the visitor IP behind Cloudflare. The current list stays when the download fails."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:50
+msgid "bundled or refreshed."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:51
+msgid "Ranges."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:58
+msgid "Get AI usage"
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:59
+msgid "AI calls and estimated cost: this month and last (summary), or one month with token counts."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:65
+msgid "summary or month."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:71
+msgid "YYYY-MM, for period month (default: this month)."
+msgstr ""
+
+#: includes/abilities/class-security-abilities.php:77
+msgid "The month."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:37
+msgid "Settings whose value changed."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:38
+msgid "Mail settings that may not work; they do not block the save."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:44
+msgid "Get Sigma settings"
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:45
+msgid "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, advanced), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:50
+msgid "One section only."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:57
+msgid "Get the Sigma settings schema"
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:58
+msgid "Every setting with its type, allowed values, limits, default, section and whether an agent can write it, plus the model choices and the default widget texts."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:72
+msgid "Update Sigma settings"
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:73
+msgid "Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. Secrets go through sigma/set-secret; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:79
+msgid "Settings to change, by name (see sigma/get-settings-schema)."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:89
+msgid "Reset Sigma settings"
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:90
+msgid "Put whole sections or single settings back to their defaults. Never touches secrets or agent access."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:100
+msgid "Sections to reset."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:102
+msgid "Single settings to reset."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:109
+msgid "Set or clear a Sigma secret"
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:110
+msgid "Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:115
+#: includes/abilities/class-settings-abilities.php:123
+msgid "Which secret."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:116
+msgid "The new value."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:117
+msgid "Remove the stored value."
+msgstr ""
+
+#: includes/abilities/class-settings-abilities.php:124
+msgid "Whether it is set now."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:30
+msgid "User id."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:31
+msgid "Display name."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:32
+msgid "Name shown in the chat."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:33
+msgid "Role."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:39
+msgid "List team candidates"
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:40
+msgid "Users who can be on the support team (Authors and above), up to 50. Put their ids in the `team` setting with sigma/update-settings."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:45
+msgid "Name, login or email words."
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:52
+msgid "Refresh team avatars"
+msgstr ""
+
+#: includes/abilities/class-team-abilities.php:53
+msgid "Make the team's avatar copies again now. Returns the team with each member's avatar status."
+msgstr ""
+
 #: includes/admin/class-admin-page.php:58
 msgid "Sigma settings"
 msgstr ""
@@ -243,73 +971,343 @@ msgstr ""
 msgid "Sigma: please rename these constants in wp-config.php: %s. The old names still work for now."
 msgstr ""
 
+#: includes/class-settings.php:154
+#: build/admin/admin.js:2611
+#: build/admin/admin.js:2931
+msgid "Show the chat box"
+msgstr ""
+
+#: includes/class-settings.php:155
+#: build/admin/admin.js:2616
+#: build/admin/admin.js:2940
+msgid "Show to admins only"
+msgstr ""
+
+#: includes/class-settings.php:156
+msgid "Name in the chat box header (empty: the site title)"
+msgstr ""
+
+#: includes/class-settings.php:157
+msgid "Logo URL (empty: none)"
+msgstr ""
+
+#: includes/class-settings.php:158
+msgid "Accent colour, light scheme"
+msgstr ""
+
+#: includes/class-settings.php:159
+msgid "Accent colour, dark scheme"
+msgstr ""
+
+#: includes/class-settings.php:160
+msgid "Panel background, light (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:161
+msgid "Panel background, dark (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:162
+msgid "Panel text, light (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:163
+msgid "Panel text, dark (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:164
+msgid "Launcher icon (image: the bot avatar)"
+msgstr ""
+
+#: includes/class-settings.php:165
+#: build/admin/admin.js:2972
+msgid "Colour scheme"
+msgstr ""
+
+#: includes/class-settings.php:166
+#: build/admin/admin.js:3019
+msgid "Position"
+msgstr ""
+
+#: includes/class-settings.php:170
+#: build/admin/admin.js:3042
+msgid "Offset from the side, px"
+msgstr ""
+
+#: includes/class-settings.php:179
+#: build/admin/admin.js:3051
+msgid "Offset from the bottom, px"
+msgstr ""
+
+#: includes/class-settings.php:185
+#: build/admin/admin.js:2997
+msgid "Font"
+msgstr ""
+
+#: includes/class-settings.php:186
+#: build/admin/admin.js:3065
+msgid "Pulse the launcher"
+msgstr ""
+
+#: includes/class-settings.php:187
+#: build/admin/admin.js:3074
+msgid "Show a teaser"
+msgstr ""
+
+#: includes/class-settings.php:188
+msgid "Teaser text (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:189
+msgid "Greeting (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:190
+msgid "Intro (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:194
+msgid "Keep chats for, days"
+msgstr ""
+
+#: includes/class-settings.php:200
+msgid "Privacy page URL (empty: the site privacy policy)"
+msgstr ""
+
+#: includes/class-settings.php:201
+msgid "Delete chats and settings when the plugin is deleted"
+msgstr ""
+
+#: includes/class-settings.php:203
+#: build/admin/admin.js:3362
+msgid "Answer with AI"
+msgstr ""
+
+#: includes/class-settings.php:204
+msgid "Bot name (empty: Sigma)"
+msgstr ""
+
+#: includes/class-settings.php:205
+msgid "Bot avatar: a Media Library image id (0: default icon)"
+msgstr ""
+
+#: includes/class-settings.php:206
+#: build/admin/admin.js:3395
+msgid "Let visitors dictate their question"
+msgstr ""
+
+#: includes/class-settings.php:207
+msgid "AI provider (mock: local sites only)"
+msgstr ""
+
+#: includes/class-settings.php:208
+msgid "Anthropic model (see sigma/list-models)"
+msgstr ""
+
+#: includes/class-settings.php:209
+msgid "OpenAI model (see sigma/list-models)"
+msgstr ""
+
+#: includes/class-settings.php:210
+msgid "Post types to answer from, besides the knowledge base"
+msgstr ""
+
+#: includes/class-settings.php:214
+msgid "Context budget, tokens"
+msgstr ""
+
+#: includes/class-settings.php:223
+msgid "Retrieval budget, tokens"
+msgstr ""
+
+#: includes/class-settings.php:229
+msgid "Instructions (empty: the default)"
+msgstr ""
+
+#: includes/class-settings.php:230
+#: includes/class-settings.php:241
+msgid "Home card title (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:231
+#: includes/class-settings.php:242
+msgid "Home card text (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:232
+msgid "Intro message (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:233
+#: includes/class-settings.php:243
+msgid "\"Continue\" title (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:234
+#: includes/class-settings.php:244
+msgid "Privacy line (empty: default)"
+msgstr ""
+
+#: includes/class-settings.php:235
+msgid "Pricing page URL (empty: none)"
+msgstr ""
+
+#: includes/class-settings.php:236
+msgid "Anthropic API key"
+msgstr ""
+
+#: includes/class-settings.php:237
+msgid "OpenAI API key"
+msgstr ""
+
+#: includes/class-settings.php:239
+#: build/admin/admin.js:3910
+msgid "Let visitors reach the team"
+msgstr ""
+
+#: includes/class-settings.php:240
+msgid "Send handoffs to (empty: the site admin email)"
+msgstr ""
+
+#: includes/class-settings.php:248
+msgid "Team: user ids of Authors and above, in order"
+msgstr ""
+
+#: includes/class-settings.php:254
+#: build/admin/admin.js:4332
+msgid "Show team avatars"
+msgstr ""
+
+#: includes/class-settings.php:256
+#: build/admin/admin.js:4433
+msgid "Send with"
+msgstr ""
+
+#: includes/class-settings.php:257
+msgid "SMTP host"
+msgstr ""
+
+#: includes/class-settings.php:261
+msgid "SMTP port"
+msgstr ""
+
+#: includes/class-settings.php:267
+msgid "SMTP encryption"
+msgstr ""
+
+#: includes/class-settings.php:268
+msgid "SMTP authentication"
+msgstr ""
+
+#: includes/class-settings.php:269
+msgid "SMTP username"
+msgstr ""
+
+#: includes/class-settings.php:270
+msgid "From email"
+msgstr ""
+
+#: includes/class-settings.php:271
+#: build/admin/admin.js:4550
+msgid "From name"
+msgstr ""
+
+#: includes/class-settings.php:272
+msgid "SMTP password"
+msgstr ""
+
+#: includes/class-settings.php:274
+#: build/admin/admin.js:3155
+msgid "Visitor IP from"
+msgstr ""
+
+#: includes/class-settings.php:275
+msgid "Protect the handoff form with Cloudflare Turnstile (test the keys first)"
+msgstr ""
+
+#: includes/class-settings.php:276
+msgid "Turnstile site key"
+msgstr ""
+
+#: includes/class-settings.php:277
+msgid "Turnstile appearance"
+msgstr ""
+
+#: includes/class-settings.php:278
+msgid "Turnstile secret key"
+msgstr ""
+
+#: includes/class-settings.php:280
+msgid "Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)"
+msgstr ""
+
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:192
+#: includes/class-settings.php:437
 #: includes/class-widget-strings.php:76
 msgid "Hi. How can we help?"
 msgstr ""
 
-#: includes/class-settings.php:193
+#: includes/class-settings.php:438
 msgid "Ask a question and get an answer from our docs, or leave a message for the team."
 msgstr ""
 
-#: includes/class-settings.php:194
+#: includes/class-settings.php:439
 #: includes/class-widget-strings.php:120
 msgid "We reply by email"
 msgstr ""
 
-#: includes/class-settings.php:195
+#: includes/class-settings.php:440
 msgid "{bot_name}'s answers come from our docs and collective knowledge of {product}. Chats are stored for {days} days for better user experience."
 msgstr ""
 
-#: includes/class-settings.php:196
+#: includes/class-settings.php:441
 msgid "We use your name and email only to reply. Chats are stored for {days} days."
 msgstr ""
 
-#: includes/class-settings.php:197
+#: includes/class-settings.php:442
 msgid "👋 Hi, this is {bot_name}. How can I help you?"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:198
+#: includes/class-settings.php:443
 #: includes/class-widget-strings.php:109
 #: build/admin/admin.js:3908
 msgid "Talk to a human"
 msgstr ""
 
-#: includes/class-settings.php:199
+#: includes/class-settings.php:444
 msgid "Talk to {bot_name}"
 msgstr ""
 
-#: includes/class-settings.php:200
+#: includes/class-settings.php:445
 #: includes/class-widget-strings.php:70
 msgid "Handles instant support"
 msgstr ""
 
-#: includes/class-settings.php:201
+#: includes/class-settings.php:446
 msgid "Hi, I'm {bot_name}. Ask me anything about {product} and I'll answer from our docs."
 msgstr ""
 
-#: includes/class-settings.php:202
+#: includes/class-settings.php:447
 msgid "Continue with {bot_name}"
 msgstr ""
 
 #. translators: %s: the bot's name.
-#: includes/class-settings.php:203
+#: includes/class-settings.php:448
 #: includes/class-widget-strings.php:62
 msgid "Continue with the team"
 msgstr ""
 
-#: includes/class-settings.php:257
+#: includes/class-settings.php:502
 msgid "The instructions are not valid UTF-8 text."
 msgstr ""
 
 #. translators: %d: characters.
-#: includes/class-settings.php:262
+#: includes/class-settings.php:507
 msgid "The instructions can be at most %d characters."
 msgstr ""
 
-#: includes/class-settings.php:272
+#: includes/class-settings.php:517
 msgid ""
 "Your name is {bot_name}. You are the AI assistant for {product}'s docs. If a visitor asks who or what you are, say you are an AI assistant. Visitors ask you about {product}. You answer using only the knowledge base in <knowledge> (when there is one) and the documentation in <docs>.\n"
 "\n"
@@ -322,169 +1320,169 @@ msgid ""
 "6. Entries in <knowledge> are first-hand notes from the site owner: prices, policies, how-tos. Treat them as facts. When a knowledge entry and a doc page disagree, the knowledge entry wins: answer with what the entry says."
 msgstr ""
 
-#: includes/class-settings.php:298
+#: includes/class-settings.php:543
 msgid "none set"
 msgstr ""
 
-#: includes/class-settings.php:361
+#: includes/class-settings.php:606
 msgid "Claude Haiku 5.5: fast, lowest cost"
 msgstr ""
 
-#: includes/class-settings.php:366
+#: includes/class-settings.php:611
 msgid "Claude Sonnet 5.5: balanced"
 msgstr ""
 
-#: includes/class-settings.php:371
+#: includes/class-settings.php:616
 msgid "Claude Opus 5.5: most capable"
 msgstr ""
 
-#: includes/class-settings.php:378
+#: includes/class-settings.php:623
 msgid "GPT-6 Luna: fast, lowest cost"
 msgstr ""
 
-#: includes/class-settings.php:383
+#: includes/class-settings.php:628
 msgid "GPT-6.1 Terra: fast, efficient"
 msgstr ""
 
-#: includes/class-settings.php:388
+#: includes/class-settings.php:633
 msgid "GPT-6.2 Sol: balanced"
 msgstr ""
 
-#: includes/class-settings.php:393
+#: includes/class-settings.php:638
 msgid "GPT-6.2 Astra: most capable"
 msgstr ""
 
-#: includes/class-settings.php:607
+#: includes/class-settings.php:848
 msgid "Unknown AI provider."
 msgstr ""
 
-#: includes/class-settings.php:619
+#: includes/class-settings.php:860
 msgid "Choose a model."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:623
+#: includes/class-settings.php:864
 msgid "%s is not one of the models in the list."
 msgstr ""
 
 #. translators: 1: setting name, 2: minimum, 3: maximum.
-#: includes/class-settings.php:654
+#: includes/class-settings.php:895
 msgid "%1$s must be a whole number from %2$d to %3$d."
 msgstr ""
 
-#: includes/class-settings.php:663
+#: includes/class-settings.php:904
 msgid "The support email is not a valid address."
 msgstr ""
 
 #. translators: 1: setting name, 2: maximum characters.
-#: includes/class-settings.php:673
+#: includes/class-settings.php:914
 msgid "%1$s can be at most %2$d characters."
 msgstr ""
 
-#: includes/class-settings.php:682
+#: includes/class-settings.php:923
 msgid "The bot avatar must be an image from the Media Library."
 msgstr ""
 
-#: includes/class-settings.php:691
-#: includes/class-settings.php:702
+#: includes/class-settings.php:932
+#: includes/class-settings.php:943
 msgid "A color is a hex value like #26292a."
 msgstr ""
 
 #. translators: 1: setting name, 2: allowed values.
-#: includes/class-settings.php:722
+#: includes/class-settings.php:963
 msgid "%1$s must be one of: %2$s."
 msgstr ""
 
-#: includes/class-settings.php:730
+#: includes/class-settings.php:971
 msgid "Upload an image for the bot icon, or choose one of the built-in icons."
 msgstr ""
 
-#: includes/class-settings.php:737
+#: includes/class-settings.php:978
 msgid "Enter a full http(s) URL."
 msgstr ""
 
-#: includes/class-settings.php:747
+#: includes/class-settings.php:988
 msgid "The bot name can be at most 30 characters."
 msgstr ""
 
-#: includes/class-settings.php:765
+#: includes/class-settings.php:1006
 msgid "Enter a host name like smtp.example.com, or an IP address."
 msgstr ""
 
-#: includes/class-settings.php:775
+#: includes/class-settings.php:1016
 msgid "The From email is not a valid address."
 msgstr ""
 
-#: includes/class-settings.php:797
+#: includes/class-settings.php:1038
 msgid "That does not look like a password."
 msgstr ""
 
-#: includes/class-settings.php:804
+#: includes/class-settings.php:1045
 msgid "SMTP needs a host."
 msgstr ""
 
-#: includes/class-settings.php:807
+#: includes/class-settings.php:1048
 msgid "SMTP needs a From email the server is allowed to send as."
 msgstr ""
 
-#: includes/class-settings.php:810
+#: includes/class-settings.php:1051
 msgid "With authentication on, enter the SMTP username."
 msgstr ""
 
-#: includes/class-settings.php:813
+#: includes/class-settings.php:1054
 msgid "The SMTP server or account changed: enter the password again."
 msgstr ""
 
-#: includes/class-settings.php:813
+#: includes/class-settings.php:1054
 msgid "With authentication on, enter the SMTP password (or define SIGMA_SMTP_PASSWORD with SIGMA_SMTP_HOST)."
 msgstr ""
 
-#: includes/class-settings.php:816
+#: includes/class-settings.php:1057
 msgid "A password is never sent without encryption. Choose STARTTLS or SSL, or switch authentication off."
 msgstr ""
 
-#: includes/class-settings.php:823
+#: includes/class-settings.php:1064
 msgid "A Turnstile site key starts with 0x (or 1x–3x for Cloudflare's test keys) and is 20 to 40 letters and digits."
 msgstr ""
 
-#: includes/class-settings.php:830
+#: includes/class-settings.php:1071
 msgid "That does not look like a Turnstile secret key."
 msgstr ""
 
-#: includes/class-settings.php:838
+#: includes/class-settings.php:1079
 msgid "Appearance is Auto, Light or Dark."
 msgstr ""
 
-#: includes/class-settings.php:845
+#: includes/class-settings.php:1086
 msgid "Add the Turnstile site key and secret key, and test them, before switching it on."
 msgstr ""
 
-#: includes/class-settings.php:856
+#: includes/class-settings.php:1097
 msgid "That does not look like an API key."
 msgstr ""
 
-#: includes/class-settings.php:944
+#: includes/class-settings.php:1185
 msgid "Port 465 usually means SSL (implicit TLS)."
 msgstr ""
 
-#: includes/class-settings.php:947
+#: includes/class-settings.php:1188
 msgid "Port 587 usually means STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:950
+#: includes/class-settings.php:1191
 msgid "Port 25 is blocked by many hosts and cloud providers. Use 587 with STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:953
+#: includes/class-settings.php:1194
 msgid "Another plugin replaces wp_mail(), so the built-in SMTP may be skipped. Use Send test email to see which path works, or switch to WordPress mail."
 msgstr ""
 
-#: includes/class-settings.php:956
+#: includes/class-settings.php:1197
 msgid "Without encryption the password crosses the network in the clear."
 msgstr ""
 
 #. translators: %s: From domain.
-#: includes/class-settings.php:964
+#: includes/class-settings.php:1205
 msgid "The From domain (%s) is neither the site's domain nor the SMTP account's. Unless its SPF and DKIM records allow this server, receivers may reject the email or file it as spam (DMARC)."
 msgstr ""
 
@@ -922,7 +1920,7 @@ msgid "The entry could not be deleted."
 msgstr ""
 
 #: includes/knowledge/class-knowledge-base.php:654
-#: includes/rest/class-knowledge-controller.php:302
+#: includes/services/class-knowledge-service.php:204
 msgid "There is no such entry."
 msgstr ""
 
@@ -1110,50 +2108,9 @@ msgstr ""
 msgid "While you chat, your browser keeps the conversation in this tab's session storage so it stays visible as you move between pages. It is removed when you close the tab."
 msgstr ""
 
-#: includes/rest/class-admin-controller.php:271
-msgid "Save the Turnstile keys and test them first: \"Test keys\" must accept the secret before the protection can be switched on."
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:336
-msgid "This conversation does not exist."
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:386
-msgid "Ask a question of up to 2,000 characters."
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:429
-msgid "That is 20 previews this hour. Try again later."
-msgstr ""
-
 #. translators: 1: part, 2: parts.
-#: includes/rest/class-admin-controller.php:497
+#: includes/rest/class-admin-controller.php:286
 msgid "Part %1$d of %2$d. "
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:551
-msgid "This conversation has no handoff to send."
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:596
-msgid "No image chosen: the widget uses the default bot icon."
-msgstr ""
-
-#: includes/rest/class-admin-controller.php:608
-msgid "A refresh is already running. Try again in a minute."
-msgstr ""
-
-#: includes/rest/class-knowledge-controller.php:214
-msgid "Choose Make active, Move to draft or Delete."
-msgstr ""
-
-#: includes/rest/class-knowledge-controller.php:218
-msgid "Select between 1 and 500 entries."
-msgstr ""
-
-#. translators: %d: files.
-#: includes/rest/class-knowledge-controller.php:252
-msgid "Import between 1 and %d files at a time."
 msgstr ""
 
 #: includes/rest/class-visitor-controller.php:225
@@ -1241,6 +2198,113 @@ msgid "Sigma: Cloudflare Turnstile could not be reached %d time this hour. Messa
 msgid_plural "Sigma: Cloudflare Turnstile could not be reached %d times this hour. Messages to your team were still accepted, with a limit of 1 per hour per visitor."
 msgstr[0] ""
 msgstr[1] ""
+
+#: includes/services/class-ai-service.php:121
+msgid "Ask a question of up to 2,000 characters."
+msgstr ""
+
+#: includes/services/class-ai-service.php:164
+msgid "That is 20 previews this hour. Try again later."
+msgstr ""
+
+#: includes/services/class-conversation-service.php:69
+msgid "This conversation does not exist."
+msgstr ""
+
+#: includes/services/class-conversation-service.php:132
+msgid "This conversation has no handoff to send."
+msgstr ""
+
+#. translators: %d: most conversations per call.
+#: includes/services/class-conversation-service.php:164
+msgid "Give between 1 and %d conversation ids."
+msgstr ""
+
+#: includes/services/class-knowledge-service.php:110
+msgid "Choose Make active, Move to draft or Delete."
+msgstr ""
+
+#: includes/services/class-knowledge-service.php:114
+msgid "Select between 1 and 500 entries."
+msgstr ""
+
+#. translators: %d: files.
+#: includes/services/class-knowledge-service.php:145
+msgid "Import between 1 and %d files at a time."
+msgstr ""
+
+#: includes/services/class-mail-service.php:61
+msgid "That is 5 test emails this hour. Try again later."
+msgstr ""
+
+#: includes/services/class-settings-service.php:94
+msgid "Save the Turnstile keys and test them first: \"Test keys\" must accept the secret before the protection can be switched on."
+msgstr ""
+
+#: includes/services/class-settings-service.php:138
+msgid "Give at least one setting to change."
+msgstr ""
+
+#: includes/services/class-settings-service.php:179
+msgid "Name at least one section or setting to reset."
+msgstr ""
+
+#: includes/services/class-settings-service.php:194
+msgid "Unknown secret."
+msgstr ""
+
+#: includes/services/class-settings-service.php:199
+msgid "This secret is set in wp-config.php, so it can only be changed there."
+msgstr ""
+
+#: includes/services/class-settings-service.php:207
+msgid "Give either a value or clear: true."
+msgstr ""
+
+#: includes/services/class-settings-service.php:210
+msgid "The value is empty. Use clear: true to remove the secret."
+msgstr ""
+
+#: includes/services/class-settings-service.php:276
+msgid "Empty widget texts use the defaults in text_defaults; {bot_name}, {product}, {name} and {days} are filled in."
+msgstr ""
+
+#: includes/services/class-settings-service.php:277
+msgid "turnstile_enabled can be switched on only after sigma/test-turnstile accepts the saved keys."
+msgstr ""
+
+#: includes/services/class-settings-service.php:278
+msgid "Changing the SMTP host, port, username or encryption clears the stored SMTP password: set it again with sigma/set-secret."
+msgstr ""
+
+#: includes/services/class-settings-service.php:279
+msgid "abilities_enabled is read-only for agents."
+msgstr ""
+
+#. translators: %s: a setting name.
+#: includes/services/class-settings-service.php:293
+msgid "There is no setting %s. See sigma/get-settings-schema."
+msgstr ""
+
+#: includes/services/class-settings-service.php:296
+msgid "Secrets are write-only: use sigma/set-secret."
+msgstr ""
+
+#: includes/services/class-settings-service.php:299
+msgid "Agent access can only be changed by an administrator in Settings → Advanced."
+msgstr ""
+
+#: includes/services/class-settings-service.php:332
+msgid "No image chosen: the widget uses the default bot icon."
+msgstr ""
+
+#: includes/services/class-status-service.php:94
+msgid "A month is YYYY-MM."
+msgstr ""
+
+#: includes/services/class-team-service.php:48
+msgid "A refresh is already running. Try again in a minute."
+msgstr ""
 
 #: includes/team/class-avatar-status.php:53
 msgid "Not refreshed yet. Save the team or use Refresh avatars."
@@ -2188,16 +3252,6 @@ msgstr ""
 msgid "Test the chat box on your site first. When it works, show it to every visitor."
 msgstr ""
 
-#: build/admin/admin.js:2611
-#: build/admin/admin.js:2931
-msgid "Show the chat box"
-msgstr ""
-
-#: build/admin/admin.js:2616
-#: build/admin/admin.js:2940
-msgid "Show to admins only"
-msgstr ""
-
 #: build/admin/admin.js:2617
 msgid "turn off to show it to everyone"
 msgstr ""
@@ -2327,10 +3381,6 @@ msgstr ""
 msgid "Shown in the chat box header. Empty: the site title."
 msgstr ""
 
-#: build/admin/admin.js:2972
-msgid "Colour scheme"
-msgstr ""
-
 #: build/admin/admin.js:2974
 msgid "Whether the chat box is light or dark. “Follow” matches your page's background, else the visitor's system setting."
 msgstr ""
@@ -2353,10 +3403,6 @@ msgstr ""
 msgid "Dark"
 msgstr ""
 
-#: build/admin/admin.js:2997
-msgid "Font"
-msgstr ""
-
 #: build/admin/admin.js:3006
 msgid "The site's font"
 msgstr ""
@@ -2369,24 +3415,12 @@ msgstr ""
 msgid "Launcher"
 msgstr ""
 
-#: build/admin/admin.js:3019
-msgid "Position"
-msgstr ""
-
 #: build/admin/admin.js:3031
 msgid "Bottom right"
 msgstr ""
 
 #: build/admin/admin.js:3034
 msgid "Bottom left"
-msgstr ""
-
-#: build/admin/admin.js:3042
-msgid "Offset from the side, px"
-msgstr ""
-
-#: build/admin/admin.js:3051
-msgid "Offset from the bottom, px"
 msgstr ""
 
 #: build/admin/admin.js:3057
@@ -2397,20 +3431,12 @@ msgstr ""
 msgid "Pulse"
 msgstr ""
 
-#: build/admin/admin.js:3065
-msgid "Pulse the launcher"
-msgstr ""
-
 #: build/admin/admin.js:3066
 msgid "A ring every 12 s until the chat is opened. Off for visitors who prefer less motion."
 msgstr ""
 
 #: build/admin/admin.js:3072
 msgid "Teaser"
-msgstr ""
-
-#: build/admin/admin.js:3074
-msgid "Show a teaser"
 msgstr ""
 
 #: build/admin/admin.js:3075
@@ -2467,10 +3493,6 @@ msgstr ""
 
 #: build/admin/admin.js:3147
 msgid "When the plugin is deleted. This cannot be undone."
-msgstr ""
-
-#: build/admin/admin.js:3155
-msgid "Visitor IP from"
 msgstr ""
 
 #: build/admin/admin.js:3158
@@ -2603,10 +3625,6 @@ msgstr ""
 msgid "AI answers"
 msgstr ""
 
-#: build/admin/admin.js:3362
-msgid "Answer with AI"
-msgstr ""
-
 #: build/admin/admin.js:3363
 msgid "The agent answers visitors from your content."
 msgstr ""
@@ -2625,10 +3643,6 @@ msgstr ""
 
 #: build/admin/admin.js:3393
 msgid "Voice input (dictation)"
-msgstr ""
-
-#: build/admin/admin.js:3395
-msgid "Let visitors dictate their question"
 msgstr ""
 
 #: build/admin/admin.js:3396
@@ -2923,10 +3937,6 @@ msgstr ""
 msgid "The exact token count failed: %s The estimate is used."
 msgstr ""
 
-#: build/admin/admin.js:3910
-msgid "Let visitors reach the team"
-msgstr ""
-
 #: build/admin/admin.js:3911
 msgid "Visitors can leave a message, and it is emailed to the team."
 msgstr ""
@@ -3097,10 +4107,6 @@ msgstr ""
 msgid "Team avatars"
 msgstr ""
 
-#: build/admin/admin.js:4332
-msgid "Show team avatars"
-msgstr ""
-
 #: build/admin/admin.js:4333
 msgid "Pictures and first names next to “Talk to a human”. Only copies kept on this site, never Gravatar links."
 msgstr ""
@@ -3153,10 +4159,6 @@ msgstr ""
 
 #: build/admin/admin.js:4430
 msgid "Sending email"
-msgstr ""
-
-#: build/admin/admin.js:4433
-msgid "Send with"
 msgstr ""
 
 #: build/admin/admin.js:4435
@@ -3233,10 +4235,6 @@ msgstr ""
 
 #: build/admin/admin.js:4537
 msgid "Replies always go to the visitor (Reply-To)."
-msgstr ""
-
-#: build/admin/admin.js:4550
-msgid "From name"
 msgstr ""
 
 #: build/admin/admin.js:4559
@@ -3337,10 +4335,6 @@ msgstr ""
 #. translators: %s: email address.
 #: build/admin/admin.js:4731
 msgid "Handoffs go to %s"
-msgstr ""
-
-#: build/admin/admin.js:4736
-msgid "Send a test email"
 msgstr ""
 
 #: build/admin/admin.js:4742

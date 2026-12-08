@@ -127,6 +127,37 @@ Sigma isn't on WordPress.org. It checks [GitHub releases](https://github.com/21p
 - **Privacy:** the requests go only to GitHub, with the user agent `Sigma/{version}` and without your site's address.
 - **Turn it off:** `define( 'SIGMA_DISABLE_UPDATE_CHECK', true );` in `wp-config.php`, or return `false` from the `sigma_update_check` filter.
 
+## Agents and MCP
+
+Every Sigma feature is also a **WordPress ability** (the Abilities API in WordPress 6.9 and later), so an AI agent can read and change Sigma the way an admin does in Settings. Sigma ships no MCP server, no OAuth and no adapter of its own. Any MCP layer that reads the Abilities API picks the abilities up:
+
+- **Delta theme:** its built-in MCP gateway lists them in the `plugin-sigma` category. Run them with `execute-ability`, for example `{ "ability": "sigma/get-overview", "input": {} }`.
+- **WordPress MCP Adapter** (the `mcp-adapter` plugin): its default server lists every ability marked public.
+- **WordPress REST:** `GET /wp-json/wp-abilities/v1/abilities?category=sigma-settings` lists them, and `/wp-json/wp-abilities/v1/abilities/sigma/get-overview/run` runs one. Read-only abilities use GET, destructive ones DELETE, the rest POST with `{ "input": { … } }`.
+
+**Who can do what.** An agent acts as the WordPress user its MCP layer signed in as, with that user's capabilities. Sigma adds no login of its own. Every ability needs `manage_options` (Administrators), except reading conversations, which also works with `delta_assistant_view`. Abilities that delete or overwrite data are marked `destructive`, so MCP clients and Delta can ask before running them.
+
+**Secrets stay secret.** API keys, the SMTP password and the Turnstile secret are write-only. `sigma/set-secret` sets or clears them, and every other ability shows only whether they're set and where from. A key defined in `wp-config.php` can't be changed by an agent.
+
+**Limits.** These are the same as in Settings: the 4,000-character instructions, the knowledge file rules (50 files, 1 MB each) and at most 500 entries per bulk action. On top of those: at most 100 conversations per delete, `sigma/ask-preview` 20 times an hour per user (shared with Settings' live preview, real tokens, counted in usage) and `sigma/send-test-email` 5 times an hour per user, only ever to the configured support address.
+
+**Turn it off.** Settings → Advanced → **Agent access**. Or put `define( 'SIGMA_ABILITIES', false );` in `wp-config.php`, which wins over the setting. When it's off, no Sigma ability exists for any caller. An agent can't switch it back on: `abilities_enabled` isn't writable through any ability.
+
+**For an audit log**, hook `sigma_ability_executed( $name, $input, $result, $user_id )`. It fires after every Sigma ability, and secret values are already redacted in `$input`.
+
+| Category | Abilities |
+|---|---|
+| `sigma-overview` | `get-overview` (start here) |
+| `sigma-settings` | `get-settings`, `get-settings-schema`, `update-settings`, `reset-settings`, `set-secret` |
+| `sigma-ai` | `list-models`, `get-instructions`, `update-instructions`, `reset-instructions`, `test-connection`, `ask-preview` |
+| `sigma-knowledge` | `list-knowledge`, `get-knowledge`, `create-knowledge`, `update-knowledge`, `delete-knowledge`, `bulk-knowledge`, `import-knowledge`, `list-knowledge-titles`, `get-corpus`, `rebuild-corpus` |
+| `sigma-conversations` | `list-conversations`, `get-conversation`, `find-conversations-by-email`, `retry-support-email`, `delete-conversations` |
+| `sigma-mail` | `check-mail`, `send-test-email` |
+| `sigma-team` | `list-team-candidates`, `refresh-avatars` (the team itself is the `team` setting) |
+| `sigma-security` | `test-turnstile`, `refresh-cloudflare-ranges`, `get-usage` |
+
+Every ability has an input and an output JSON Schema. `sigma/get-settings-schema` lists every setting with its type, allowed values and default.
+
 ## For developers
 
 **Optional constants in `wp-config.php`.** These replace the matching settings:
@@ -138,6 +169,7 @@ Sigma isn't on WordPress.org. It checks [GitHub releases](https://github.com/21p
 | `SIGMA_TURNSTILE_SECRET` | The Turnstile secret key. |
 | `SIGMA_DISABLED` | Switches the chat box off, whatever Settings says. |
 | `SIGMA_DISABLE_UPDATE_CHECK` | No update checks. |
+| `SIGMA_ABILITIES` | `false` turns off agent access (the WordPress abilities), `true` forces it on, whatever Settings says. |
 
 The old `DELTA_ASSISTANT_*` names still work, with a notice asking you to rename them.
 
