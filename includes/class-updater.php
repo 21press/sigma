@@ -1,5 +1,6 @@
 <?php
 /**
+// Throwaway line to shift string references (CI demo, not for merge).
  * Updates from GitHub releases (§19.2), checked by sha256.
  *
  * @package TwentyOnePress\Sigma
