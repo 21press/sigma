@@ -129,6 +129,12 @@ test( 'narrow screen: the tab bar scrolls so the current tab (Advanced, the last
 			return c.left >= n.left - 0.5 && c.right <= n.right + 0.5;
 		} );
 	await expect.poll( inNav ).toBe( true );
+	// Loaded wide, then narrowed (a phone turned): still in view.
+	await page.setViewportSize( { width: 1280, height: 844 } );
+	await page.reload();
+	await expect( cur ).toHaveText( 'Advanced' );
+	await page.setViewportSize( { width: 390, height: 844 } );
+	await expect.poll( inNav ).toBe( true );
 	await page.locator( '.tabs--nav' ).evaluate( ( el ) => ( el.scrollLeft = 0 ) );
 	await page.evaluate( () => ( location.hash = '#chat-box' ) );
 	await expect( cur ).toHaveText( 'Chat box' );
