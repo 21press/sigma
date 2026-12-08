@@ -97,8 +97,9 @@ final class Ai_Service {
 			'ai_status' => $reason,
 			'provider'  => $provider,
 			'model'     => Settings::model( $provider ),
+			// The mock provider needs no key: not set, and `ready` says it can answer.
 			'key'       => isset( Settings::KEY_CONSTANTS[ $provider ] ) ? Settings::secret_status( $provider . '_key' ) : array(
-				'set'    => true,
+				'set'    => false,
 				'source' => 'none',
 			),
 		);
