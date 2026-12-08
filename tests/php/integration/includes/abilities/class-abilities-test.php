@@ -405,6 +405,9 @@ final class Abilities_Test extends Integration_Test_Case {
 		foreach ( array_keys( Abilities::definitions() ) as $name ) {
 			$this->assertFalse( wp_has_ability( $name ), "{$name} is gone" );
 		}
+		if ( version_compare( (string) get_bloginfo( 'version' ), '7.1', '<' ) ) {
+			$this->setExpectedIncorrectUsage( 'WP_Abilities_Registry::get_registered' ); // 6.9's run route notices an unknown ability; 7.1 does not.
+		}
 		$this->assertSame( 404, $this->run_ability( 'sigma/get-overview' )->get_status() );
 		$off = $this->rest( 'POST', '/admin/settings', array( 'abilities_enabled' => false ) )->get_data()['abilities'];
 		$this->assertSame( array( false, 34 ), array( $off['enabled'], $off['count'] ), 'the count stays meaningful while off' );
