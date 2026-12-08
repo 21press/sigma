@@ -9,7 +9,7 @@ declare( strict_types=1 );
 
 namespace TwentyOnePress\Sigma\Rest;
 
-use TwentyOnePress\Sigma\Knowledge\Knowledge_Base;
+use TwentyOnePress\Sigma\Services\Knowledge_Service;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -125,8 +125,7 @@ final class Knowledge_Controller {
 	 * @param \WP_REST_Request $request Request.
 	 */
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
-		$page = Knowledge_Base::query( (string) $request['status'], trim( (string) $request['search'] ), (int) $request['page'], (int) $request['per_page'] );
-		return self::response( $page + Knowledge_Base::summary() );
+		return self::response( Knowledge_Service::list( (string) $request['status'], (string) $request['search'], (int) $request['page'], (int) $request['per_page'] ) );
 	}
 
 	/**
@@ -136,12 +135,9 @@ final class Knowledge_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function create( \WP_REST_Request $request ) {
-		$body = (array) $request->get_json_params();
-		$id   = Knowledge_Base::create( (string) ( $body['title'] ?? '' ), (string) ( $body['content'] ?? '' ), self::active( $body ), (string) ( $body['source'] ?? '' ) );
-		if ( is_wp_error( $id ) ) {
-			return $id;
-		}
-		return self::response( Knowledge_Base::to_array( Knowledge_Base::find( $id ) ), 201 );
+		$body  = (array) $request->get_json_params();
+		$entry = Knowledge_Service::create( (string) ( $body['title'] ?? '' ), (string) ( $body['content'] ?? '' ), self::active( $body ), (string) ( $body['source'] ?? '' ) );
+		return is_wp_error( $entry ) ? $entry : self::response( $entry, 201 );
 	}
 
 	/**
@@ -151,8 +147,7 @@ final class Knowledge_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function show( \WP_REST_Request $request ) {
-		$post = Knowledge_Base::find( (int) $request['id'] );
-		return null === $post ? self::missing() : self::response( Knowledge_Base::to_array( $post ) );
+		return self::wrap( Knowledge_Service::get( (int) $request['id'] ) );
 	}
 
 	/**
@@ -167,11 +162,7 @@ final class Knowledge_Controller {
 		if ( array_key_exists( 'status', $body ) || array_key_exists( 'active', $body ) ) {
 			$fields['active'] = self::active( $body );
 		}
-		$id = Knowledge_Base::update( (int) $request['id'], $fields );
-		if ( is_wp_error( $id ) ) {
-			return $id;
-		}
-		return self::response( Knowledge_Base::to_array( Knowledge_Base::find( $id ) ) );
+		return self::wrap( Knowledge_Service::update( (int) $request['id'], $fields ) );
 	}
 
 	/**
@@ -181,24 +172,14 @@ final class Knowledge_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function destroy( \WP_REST_Request $request ) {
-		$id     = (int) $request['id'];
-		$result = Knowledge_Base::delete( $id );
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-		return self::response(
-			array(
-				'deleted' => true,
-				'id'      => $id,
-			)
-		);
+		return self::wrap( Knowledge_Service::delete( (int) $request['id'] ) );
 	}
 
 	/**
 	 * GET /admin/knowledge/titles: [{ id, title }] of every entry.
 	 */
 	public function titles(): \WP_REST_Response {
-		return self::response( Knowledge_Base::titles() );
+		return self::response( Knowledge_Service::titles() );
 	}
 
 	/**
@@ -208,34 +189,8 @@ final class Knowledge_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function bulk( \WP_REST_Request $request ) {
-		$body   = (array) $request->get_json_params();
-		$action = (string) ( $body['action'] ?? '' );
-		if ( ! in_array( $action, array( 'activate', 'draft', 'delete' ), true ) ) {
-			return self::invalid( 'action', __( 'Choose Make active, Move to draft or Delete.', 'sigma' ) );
-		}
-		$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $body['ids'] ?? array() ) ) ) ) );
-		if ( ! $ids || count( $ids ) > 500 ) {
-			return self::invalid( 'ids', __( 'Select between 1 and 500 entries.', 'sigma' ) );
-		}
-		$done   = array();
-		$failed = array();
-		foreach ( $ids as $id ) {
-			$result = 'delete' === $action ? Knowledge_Base::delete( $id ) : Knowledge_Base::set_active( $id, 'activate' === $action );
-			if ( is_wp_error( $result ) ) {
-				$failed[] = array(
-					'id'     => $id,
-					'reason' => $result->get_error_code(),
-				);
-			} else {
-				$done[] = $id;
-			}
-		}
-		return self::response(
-			array(
-				'done'   => $done,
-				'failed' => $failed,
-			) + Knowledge_Base::summary()
-		);
+		$body = (array) $request->get_json_params();
+		return self::wrap( Knowledge_Service::bulk( (string) ( $body['action'] ?? '' ), (array) ( $body['ids'] ?? array() ) ) );
 	}
 
 	/**
@@ -245,13 +200,18 @@ final class Knowledge_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function import( \WP_REST_Request $request ) {
-		$body  = (array) $request->get_json_params();
-		$files = $body['files'] ?? null;
-		if ( ! is_array( $files ) || ! $files || count( $files ) > Knowledge_Base::MAX_FILES ) {
-			/* translators: %d: files. */
-			return self::invalid( 'files', sprintf( __( 'Import between 1 and %d files at a time.', 'sigma' ), Knowledge_Base::MAX_FILES ) );
-		}
-		return self::response( array( 'results' => Knowledge_Base::import( array_values( $files ), ! empty( $body['active'] ) ) ) + Knowledge_Base::summary() );
+		$body = (array) $request->get_json_params();
+		return self::wrap( Knowledge_Service::import( $body['files'] ?? null, ! empty( $body['active'] ) ) );
+	}
+
+	/**
+	 * A service result as a response.
+	 *
+	 * @param mixed $result Data or an error.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private static function wrap( $result ) {
+		return is_wp_error( $result ) ? $result : self::response( $result );
 	}
 
 	/**
@@ -276,29 +236,5 @@ final class Knowledge_Controller {
 		$response = new \WP_REST_Response( $data, $status );
 		$response->header( 'Cache-Control', 'no-store, private' );
 		return $response;
-	}
-
-	/**
-	 * A 400 with the field named.
-	 *
-	 * @param string $field   Field.
-	 * @param string $message Message.
-	 */
-	private static function invalid( string $field, string $message ): \WP_Error {
-		return new \WP_Error(
-			'invalid_entry',
-			$message,
-			array(
-				'status' => 400,
-				'field'  => $field,
-			)
-		);
-	}
-
-	/**
-	 * A 404.
-	 */
-	private static function missing(): \WP_Error {
-		return new \WP_Error( 'not_found', __( 'There is no such entry.', 'sigma' ), array( 'status' => 404 ) );
 	}
 }

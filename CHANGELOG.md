@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+**Agent-first: every feature is a WordPress ability**
+- 34 abilities in the `sigma/` namespace, in 8 categories, cover everything Settings, Knowledge and Conversations do. That includes reading and changing every setting, the knowledge base, conversations (delete included), the AI instructions and a live preview, mail checks, the team and usage. Delta's MCP gateway, the WordPress MCP Adapter and core's `/wp-abilities/v1` REST pick them up. Sigma adds no MCP server and no login of its own: an agent acts as the WordPress user it signed in as.
+- Secrets are write-only: `sigma/set-secret` sets or clears an API key, the SMTP password or the Turnstile secret, and nothing ever returns them.
+- New for agents: `sigma/delete-conversations` (up to 100 at a time, marked destructive), `sigma/reset-settings` and `sigma/get-settings-schema`.
+- Limits per user: `sigma/ask-preview` 20 an hour (shared with Settings' live preview) and test emails 5 an hour (the Send test email button too), only to the configured support address.
+- Agent access is on by default. Turn it off under Settings → Advanced or with `SIGMA_ABILITIES` in wp-config.php. Agents can't turn it back on.
+- Developers: the logic behind the admin REST moved into `includes/services/`, shared by the REST controllers and the abilities. `Settings::schema()` describes every setting once. The new `sigma_ability_executed` action fires after each ability.
+
 ## 0.2.5 (2026-11-25)
 
 **Delta Assistant is now Sigma (public release)**

@@ -22,6 +22,7 @@ Sigma adds a chat box to your site. Visitors ask a question and get an answer fr
 * Built-in limits against abuse and runaway costs, optional Cloudflare Turnstile on the contact form.
 * Conversations in wp-admin, deleted automatically after the period you set. Works with WordPress's privacy export and erase tools.
 * Updates come from GitHub releases, checked against a published sha256 checksum before they install.
+* Agent-ready: every feature is a WordPress ability (WordPress 6.9+), so AI agents can run Sigma through Delta's MCP gateway, the WordPress MCP Adapter or the REST API.
 
 Sigma is free. You pay your AI provider for the questions answered (usually a fraction of a cent each; Settings shows this month's usage and an estimate).
 
@@ -46,6 +47,10 @@ The chat box needs an AI provider for answers. Without one, visitors can still s
 = Is Sigma translated? =
 
 It's ready for translation (text domain `sigma`, template `languages/sigma.pot`): the settings screens and the chat box follow the site's language once a translation is installed.
+
+= Can an AI agent manage Sigma? =
+
+Yes. Every setting and feature is a WordPress ability in the `sigma/` namespace, which MCP layers such as the Delta theme's gateway or the WordPress MCP Adapter list for agents. An agent acts as the WordPress user it signed in as, with that user's permissions: managing Sigma needs an Administrator. API keys and passwords can be set by an agent but never read back. Abilities that delete data are marked destructive. Turn agent access off under Settings → Advanced, or with `define( 'SIGMA_ABILITIES', false );` in wp-config.php. See "Agents and MCP" in the README.
 
 = How do I turn off the update check? =
 
