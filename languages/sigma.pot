@@ -2199,11 +2199,11 @@ msgid_plural "Sigma: Cloudflare Turnstile could not be reached %d times this hou
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/services/class-ai-service.php:121
+#: includes/services/class-ai-service.php:122
 msgid "Ask a question of up to 2,000 characters."
 msgstr ""
 
-#: includes/services/class-ai-service.php:164
+#: includes/services/class-ai-service.php:165
 msgid "That is 20 previews this hour. Try again later."
 msgstr ""
 
