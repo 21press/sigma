@@ -62,7 +62,8 @@ final class Rate_Limiter {
 			'handoff_ip'             => array( 3, HOUR_IN_SECONDS ),
 			'handoff_ip_unreachable' => array( 1, HOUR_IN_SECONDS ), // While Cloudflare Turnstile is unreachable.
 			'handoff_global_hour'    => array( 30, HOUR_IN_SECONDS ),
-			'preview_admin_hour'     => array( 20, HOUR_IN_SECONDS ), // Settings → "Try with real AI", per admin (§7.7).
+			'preview_admin_hour'     => array( 20, HOUR_IN_SECONDS ), // Settings → "Try with real AI" and sigma/ask-preview, per user (§7.7, §20.3).
+			'mail_test_hour'         => array( 5, HOUR_IN_SECONDS ), // "Send test email" and sigma/send-test-email, per user (§20.3).
 		);
 		/**
 		 * Filters the rate limits.

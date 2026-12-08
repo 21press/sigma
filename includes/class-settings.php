@@ -115,6 +115,251 @@ final class Settings {
 			'turnstile_secret_enc' => '',
 			'turnstile_last4'      => '',
 			'turnstile_appearance' => 'auto',
+			// §20.2: WordPress abilities for AI agents (0.3.0), on by default. SIGMA_ABILITIES overrides it;
+			// agents can never change it through an ability.
+			'abilities_enabled'    => true,
+		);
+	}
+
+	/** Sections of the settings schema, in screen order (§20.2). */
+	public const SECTIONS = array( 'chat_box', 'ai', 'human', 'mail', 'security', 'advanced' );
+
+	/** Write-only secrets: the name agents and the admin use => the stored fields behind it (§20.1). */
+	public const SECRETS = array(
+		'anthropic_key'    => array( 'anthropic_key_enc', 'anthropic_key_last4' ),
+		'openai_key'       => array( 'openai_key_enc', 'openai_key_last4' ),
+		'smtp_password'    => array( 'smtp_password_enc' ),
+		'turnstile_secret' => array( 'turnstile_secret_enc', 'turnstile_last4' ),
+	);
+
+	/** Settings no ability may change, so an agent can't switch its own access back on (§20.2). */
+	public const AGENT_LOCKED = array( 'abilities_enabled' );
+
+	/**
+	 * Every setting described once (§20.2): type, constraints, section, label, and whether it is a
+	 * write-only secret or a stored field behind one. It drives the abilities' input and output schemas;
+	 * a unit test pins it against defaults() and sanitize(), so a new setting can't go unexposed.
+	 *
+	 * Kinds: `setting` (readable and writable), `secret` (write-only through sigma/set-secret, read as
+	 * status), `internal` (the encrypted value or last 4 characters of a secret; never exposed).
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function schema(): array {
+		$hex      = '^#[0-9a-fA-F]{6}$';
+		$hex_or   = '^(#[0-9a-fA-F]{6})?$';
+		$defaults = self::defaults();
+		$fields   = array(
+			// Chat box.
+			'enabled'              => array( 'chat_box', 'boolean', __( 'Show the chat box', 'sigma' ) ),
+			'admins_only'          => array( 'chat_box', 'boolean', __( 'Show to admins only', 'sigma' ) ),
+			'brand_name'           => array( 'chat_box', 'string', __( 'Name in the chat box header (empty: the site title)', 'sigma' ), array( 'maxLength' => 32 ) ),
+			'logo_url'             => array( 'chat_box', 'string', __( 'Logo URL (empty: none)', 'sigma' ) ),
+			'color_light'          => array( 'chat_box', 'string', __( 'Accent colour, light scheme', 'sigma' ), array( 'pattern' => $hex ) ),
+			'color_dark'           => array( 'chat_box', 'string', __( 'Accent colour, dark scheme', 'sigma' ), array( 'pattern' => $hex ) ),
+			'color_bg_light'       => array( 'chat_box', 'string', __( 'Panel background, light (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_bg_dark'        => array( 'chat_box', 'string', __( 'Panel background, dark (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_text_light'     => array( 'chat_box', 'string', __( 'Panel text, light (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_text_dark'      => array( 'chat_box', 'string', __( 'Panel text, dark (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'launcher_icon'        => array( 'chat_box', 'string', __( 'Launcher icon (image: the bot avatar)', 'sigma' ), array( 'enum' => array( 'assistant', 'remy', 'chat', 'sparkles', 'help', 'image' ) ) ),
+			'scheme'               => array( 'chat_box', 'string', __( 'Colour scheme', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
+			'position'             => array( 'chat_box', 'string', __( 'Position', 'sigma' ), array( 'enum' => array( 'right', 'left' ) ) ),
+			'offset_x'             => array(
+				'chat_box',
+				'integer',
+				__( 'Offset from the side, px', 'sigma' ),
+				array(
+					'minimum' => 0,
+					'maximum' => 200,
+				),
+			),
+			'offset_y'             => array(
+				'chat_box',
+				'integer',
+				__( 'Offset from the bottom, px', 'sigma' ),
+				array(
+					'minimum' => 0,
+					'maximum' => 200,
+				),
+			),
+			'font'                 => array( 'chat_box', 'string', __( 'Font', 'sigma' ), array( 'enum' => array( 'inherit', 'system' ) ) ),
+			'launcher_pulse'       => array( 'chat_box', 'boolean', __( 'Pulse the launcher', 'sigma' ) ),
+			'teaser_enabled'       => array( 'chat_box', 'boolean', __( 'Show a teaser', 'sigma' ) ),
+			'teaser_text'          => array( 'chat_box', 'string', __( 'Teaser text (empty: default)', 'sigma' ) ),
+			'greeting'             => array( 'chat_box', 'string', __( 'Greeting (empty: default)', 'sigma' ) ),
+			'intro'                => array( 'chat_box', 'string', __( 'Intro (empty: default)', 'sigma' ) ),
+			'retention_days'       => array(
+				'chat_box',
+				'integer',
+				__( 'Keep chats for, days', 'sigma' ),
+				array(
+					'minimum' => 1,
+					'maximum' => 3650,
+				),
+			),
+			'privacy_url'          => array( 'chat_box', 'string', __( 'Privacy page URL (empty: the site privacy policy)', 'sigma' ) ),
+			'delete_on_uninstall'  => array( 'chat_box', 'boolean', __( 'Delete chats and settings when the plugin is deleted', 'sigma' ) ),
+			// AI agent.
+			'ai_enabled'           => array( 'ai', 'boolean', __( 'Answer with AI', 'sigma' ) ),
+			'bot_name'             => array( 'ai', 'string', __( 'Bot name (empty: Sigma)', 'sigma' ), array( 'maxLength' => 30 ) ),
+			'bot_avatar'           => array( 'ai', 'integer', __( 'Bot avatar: a Media Library image id (0: default icon)', 'sigma' ), array( 'minimum' => 0 ) ),
+			'voice_input'          => array( 'ai', 'boolean', __( 'Let visitors dictate their question', 'sigma' ) ),
+			'provider'             => array( 'ai', 'string', __( 'AI provider (mock: local sites only)', 'sigma' ), array( 'enum' => self::PROVIDERS ) ),
+			'anthropic_model'      => array( 'ai', 'string', __( 'Anthropic model (see sigma/list-models)', 'sigma' ) ),
+			'openai_model'         => array( 'ai', 'string', __( 'OpenAI model (see sigma/list-models)', 'sigma' ) ),
+			'sources'              => array( 'ai', 'array', __( 'Post types to answer from, besides the knowledge base', 'sigma' ), array( 'items' => array( 'type' => 'string' ) ) ),
+			'context_budget'       => array(
+				'ai',
+				'integer',
+				__( 'Context budget, tokens', 'sigma' ),
+				array(
+					'minimum' => 1000,
+					'maximum' => 100000,
+				),
+			),
+			'retrieval_budget'     => array(
+				'ai',
+				'integer',
+				__( 'Retrieval budget, tokens', 'sigma' ),
+				array(
+					'minimum' => 5000,
+					'maximum' => 40000,
+				),
+			),
+			'instructions'         => array( 'ai', 'string', __( 'Instructions (empty: the default)', 'sigma' ), array( 'maxLength' => self::INSTRUCTIONS_MAX ) ),
+			'bot_card_title'       => array( 'ai', 'string', __( 'Home card title (empty: default)', 'sigma' ) ),
+			'bot_card_text'        => array( 'ai', 'string', __( 'Home card text (empty: default)', 'sigma' ) ),
+			'bot_intro'            => array( 'ai', 'string', __( 'Intro message (empty: default)', 'sigma' ) ),
+			'continue_card_title'  => array( 'ai', 'string', __( '"Continue" title (empty: default)', 'sigma' ) ),
+			'privacy_text_ai'      => array( 'ai', 'string', __( 'Privacy line (empty: default)', 'sigma' ) ),
+			'pricing_url'          => array( 'ai', 'string', __( 'Pricing page URL (empty: none)', 'sigma' ) ),
+			'anthropic_key'        => array( 'ai', 'secret', __( 'Anthropic API key', 'sigma' ) ),
+			'openai_key'           => array( 'ai', 'secret', __( 'OpenAI API key', 'sigma' ) ),
+			// Human support.
+			'human_enabled'        => array( 'human', 'boolean', __( 'Let visitors reach the team', 'sigma' ) ),
+			'support_email'        => array( 'human', 'string', __( 'Send handoffs to (empty: the site admin email)', 'sigma' ) ),
+			'human_card_title'     => array( 'human', 'string', __( 'Home card title (empty: default)', 'sigma' ) ),
+			'human_reply_text'     => array( 'human', 'string', __( 'Home card text (empty: default)', 'sigma' ) ),
+			'continue_human_title' => array( 'human', 'string', __( '"Continue" title (empty: default)', 'sigma' ) ),
+			'privacy_text_human'   => array( 'human', 'string', __( 'Privacy line (empty: default)', 'sigma' ) ),
+			'team'                 => array(
+				'human',
+				'array',
+				__( 'Team: user ids of Authors and above, in order', 'sigma' ),
+				array(
+					'items'    => array( 'type' => 'integer' ),
+					'maxItems' => 50,
+				),
+			),
+			'team_avatars'         => array( 'human', 'boolean', __( 'Show team avatars', 'sigma' ) ),
+			// Mail.
+			'mail_transport'       => array( 'mail', 'string', __( 'Send with', 'sigma' ), array( 'enum' => array( 'php', 'smtp' ) ) ),
+			'smtp_host'            => array( 'mail', 'string', __( 'SMTP host', 'sigma' ) ),
+			'smtp_port'            => array(
+				'mail',
+				'integer',
+				__( 'SMTP port', 'sigma' ),
+				array(
+					'minimum' => 1,
+					'maximum' => 65535,
+				),
+			),
+			'smtp_encryption'      => array( 'mail', 'string', __( 'SMTP encryption', 'sigma' ), array( 'enum' => array( 'none', 'ssl', 'starttls' ) ) ),
+			'smtp_auth'            => array( 'mail', 'boolean', __( 'SMTP authentication', 'sigma' ) ),
+			'smtp_username'        => array( 'mail', 'string', __( 'SMTP username', 'sigma' ) ),
+			'mail_from_email'      => array( 'mail', 'string', __( 'From email', 'sigma' ) ),
+			'mail_from_name'       => array( 'mail', 'string', __( 'From name', 'sigma' ) ),
+			'smtp_password'        => array( 'mail', 'secret', __( 'SMTP password', 'sigma' ) ),
+			// Security.
+			'ip_source'            => array( 'security', 'string', __( 'Visitor IP from', 'sigma' ), array( 'enum' => array( 'auto', 'remote_addr', 'cloudflare' ) ) ),
+			'turnstile_enabled'    => array( 'security', 'boolean', __( 'Protect the handoff form with Cloudflare Turnstile (test the keys first)', 'sigma' ) ),
+			'turnstile_site_key'   => array( 'security', 'string', __( 'Turnstile site key', 'sigma' ) ),
+			'turnstile_appearance' => array( 'security', 'string', __( 'Turnstile appearance', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
+			'turnstile_secret'     => array( 'security', 'secret', __( 'Turnstile secret key', 'sigma' ) ),
+			// Advanced.
+			'abilities_enabled'    => array( 'advanced', 'boolean', __( 'Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)', 'sigma' ) ),
+		);
+		$out = array();
+		foreach ( $fields as $key => $field ) {
+			[ $section, $type, $label ] = $field;
+			$extra                      = $field[3] ?? array();
+			if ( isset( self::TEXTS[ $key ] ) ) {
+				$extra['maxLength'] = self::TEXTS[ $key ];
+			}
+			$secret      = 'secret' === $type;
+			$out[ $key ] = array(
+				'kind'     => $secret ? 'secret' : 'setting',
+				'section'  => $section,
+				'type'     => $secret ? 'string' : $type,
+				'label'    => $label,
+				'writable' => ! $secret && ! in_array( $key, self::AGENT_LOCKED, true ),
+			) + ( $secret ? array() : array( 'default' => $defaults[ $key ] ) ) + $extra;
+		}
+		foreach ( self::SECRETS as $name => $stored ) {
+			foreach ( $stored as $key ) {
+				$out[ $key ] = array(
+					'kind'     => 'internal',
+					'section'  => $out[ $name ]['section'],
+					'type'     => 'string',
+					'label'    => $out[ $name ]['label'],
+					'writable' => false,
+					'secret'   => $name,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The JSON Schema of one setting value, for the abilities (§20.2).
+	 *
+	 * @param string $key Setting.
+	 * @return array<string, mixed>
+	 */
+	public static function json_schema( string $key ): array {
+		$field  = self::schema()[ $key ] ?? array( 'type' => 'string' );
+		$schema = array(
+			'type'        => $field['type'],
+			'description' => (string) ( $field['label'] ?? $key ),
+		);
+		foreach ( array( 'enum', 'minimum', 'maximum', 'maxLength', 'pattern', 'items', 'maxItems' ) as $rule ) {
+			if ( isset( $field[ $rule ] ) ) {
+				$schema[ $rule ] = $field[ $rule ];
+			}
+		}
+		return $schema;
+	}
+
+	/**
+	 * Status of a write-only secret: set or not, and where it comes from (none, settings, constant,
+	 * unreadable). Never the value, never its last characters (§20.4).
+	 *
+	 * @param string $name A key of SECRETS.
+	 * @return array{set: bool, source: string}
+	 */
+	public static function secret_status( string $name ): array {
+		$status = match ( $name ) {
+			'anthropic_key'    => self::key_status( 'anthropic' ),
+			'openai_key'       => self::key_status( 'openai' ),
+			'turnstile_secret' => self::turnstile_status(),
+			default            => self::smtp_password_status(),
+		};
+		return array(
+			'set'    => (bool) $status['set'],
+			'source' => (string) $status['source'],
+		);
+	}
+
+	/**
+	 * SMTP password status, as Settings → Mail shows it.
+	 *
+	 * @return array{set: bool, source: string}
+	 */
+	private static function smtp_password_status(): array {
+		$enc = (string) self::get( 'smtp_password_enc' );
+		return array(
+			'set'    => '' !== self::smtp_password(),
+			'source' => '' !== self::smtp_password_constant() ? 'constant' : ( '' === $enc ? 'none' : ( '' === self::decrypt( $enc ) ? 'unreadable' : 'settings' ) ),
 		);
 	}
 
@@ -549,11 +794,7 @@ Instructions:
 		$all['text_defaults']           = self::text_defaults();
 		$all['models']                  = self::models();
 		unset( $all['smtp_password_enc'] );
-		$smtp_enc             = (string) self::get( 'smtp_password_enc' );
-		$all['smtp_password'] = array(
-			'set'    => '' !== self::smtp_password(),
-			'source' => '' !== self::smtp_password_constant() ? 'constant' : ( '' === $smtp_enc ? 'none' : ( '' === self::decrypt( $smtp_enc ) ? 'unreadable' : 'settings' ) ),
-		);
+		$all['smtp_password'] = self::smtp_password_status();
 		$all['mail_warnings'] = self::mail_warnings( self::all() );
 		return $all;
 	}
@@ -595,7 +836,7 @@ Instructions:
 			$out['instructions'] = $instructions;
 		}
 
-		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled' ) as $flag ) {
+		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'abilities_enabled' ) as $flag ) {
 			if ( array_key_exists( $flag, $input ) ) {
 				$out[ $flag ] = (bool) filter_var( $input[ $flag ], FILTER_VALIDATE_BOOLEAN );
 			}
