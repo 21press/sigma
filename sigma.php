@@ -3,7 +3,7 @@
  * Plugin Name:       Sigma
  * Plugin URI:        https://github.com/21press/sigma
  * Description:       A chat box for your site: AI answers drawn only from your own docs and knowledge base, with links, and a "talk to a person" path that emails your support address.
- * Version:           0.2.5
+ * Version:           0.3.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            21press
@@ -34,7 +34,7 @@ if ( defined( 'P21_SIGMA_VERSION' ) ) {
 	return;
 }
 
-define( 'P21_SIGMA_VERSION', '0.2.5' );
+define( 'P21_SIGMA_VERSION', '0.3.0' );
 define( 'P21_SIGMA_FILE', __FILE__ );
 define( 'P21_SIGMA_DIR', __DIR__ );
 

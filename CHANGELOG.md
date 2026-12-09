@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-09)
 
 **Agent-first: every feature is a WordPress ability**
 - 34 abilities in the `sigma/` namespace, in 8 categories, cover everything Settings, Knowledge and Conversations do. That includes reading and changing every setting, the knowledge base, conversations (delete included), the AI instructions and a live preview, mail checks, the team and usage. Delta's MCP gateway, the WordPress MCP Adapter and core's `/wp-abilities/v1` REST pick them up. Sigma adds no MCP server and no login of its own: an agent acts as the WordPress user it signed in as.
@@ -9,6 +9,9 @@
 - Limits per user: `sigma/ask-preview` 20 an hour (shared with Settings' live preview) and test emails 5 an hour (the Send test email button too), only to the configured support address.
 - Agent access is on by default. Turn it off under Settings → Advanced or with `SIGMA_ABILITIES` in wp-config.php. Agents can't turn it back on.
 - Developers: the logic behind the admin REST moved into `includes/services/`, shared by the REST controllers and the abilities. `Settings::schema()` describes every setting once. The new `sigma_ability_executed` action fires after each ability.
+
+**Fixes**
+- Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.
 
 ## 0.2.5 (2026-11-25)
 
