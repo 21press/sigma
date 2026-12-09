@@ -57,7 +57,7 @@ test( 'reduced motion: no transition at all @mobile', async ( { page } ) => {
 } );
 
 test( 'a short screen: the open live preview stops below Sigma\'s header, so the switcher stays clickable', async ( { page } ) => {
-	await page.setViewportSize( { width: 1280, height: 700 } );
+	await page.setViewportSize( { width: 1920, height: 700 } ); // wide enough that the preview opens by itself
 	await page.goto( '/?screen=settings#chat-box' );
 	const panel = page.locator( 'sigma-chat #da-panel' );
 	await expect( panel ).toBeVisible();

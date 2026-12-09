@@ -76,6 +76,7 @@ const SYSTEM_RULES =
 const settingsState = JSON.parse( JSON.stringify( fixture ) );
 settingsState.settings.instructions = q.get( 'instructions' ) === 'custom' ? 'Answer warmly and sign off with "— Remy".' : '';
 if ( q.get( 'bot' ) ) settingsState.settings.bot_name = q.get( 'bot' );
+if ( q.get( 'position' ) === 'left' ) settingsState.settings.position = 'left'; // ?position=left: the launcher on the left
 settingsState.instructions_default = INSTRUCTIONS_DEFAULT;
 settingsState.system_rules = SYSTEM_RULES;
 settingsState.instructions_max = 4000;

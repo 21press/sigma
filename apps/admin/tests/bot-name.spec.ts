@@ -3,6 +3,7 @@
 // reads it (text, labels, alt, title, placeholders), the live preview's widget included, except the name field's
 // placeholder (the default value).
 import { expect, test, type Page } from '@playwright/test';
+import { openPreview } from './preview';
 
 /** Every string a person can read on the page: text and readable attributes, open shadow roots included. */
 const readable = ( p: Page ) =>
@@ -58,7 +59,7 @@ test.describe( 'with bot_name "Nova"', () => {
 	test( 'the live preview widget greets as Nova, with no "Remy"', async ( { page } ) => {
 		await page.goto( '/?screen=settings&bot=Nova#agent' );
 		const host = page.locator( 'sigma-chat' );
-		await expect( host.locator( '#da-panel' ) ).toBeVisible();
+		await openPreview( page );
 		await expect( host.locator( '#da-panel' ) ).toContainText( 'Nova' );
 		await host.locator( '.da-option--bot' ).click();
 		await expect( host.locator( '.da-log' ) ).toContainText( 'Nova' );

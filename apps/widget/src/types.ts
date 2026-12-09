@@ -48,6 +48,8 @@ export interface BootData {
 	 * answers), stores nothing, and redraws on the window event "sigma:preview" (detail: SiteConfig).
 	 */
 	preview?: SiteConfig;
+	/** Admin live preview only: start with the panel closed (launcher only), because the open panel would cover the settings beside it. */
+	preview_closed?: boolean;
 }
 
 export interface SiteConfig {

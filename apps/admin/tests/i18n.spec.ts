@@ -3,6 +3,7 @@
 // and the chat box gets its strings as SigmaWidget.i18n (SigmaAdmin.widgetI18n in the live preview).
 // ?lang=pseudo brackets every string that goes through __(), so text that bypasses it stands out.
 import { expect, test, type Page } from '@playwright/test';
+import { openPreview } from './preview';
 
 const go = async ( p: Page, query: string ) => {
 	await p.goto( `/?${ query }` );
@@ -38,7 +39,7 @@ test( 'plural forms follow the translation: one and many', async ( { page } ) =>
 test( 'the live preview chat box gets its strings in the site language', async ( { page } ) => {
 	await go( page, 'screen=settings&lang=de#agent' );
 	const host = page.locator( 'sigma-chat' );
-	await expect( host.locator( '#da-panel' ) ).toBeVisible();
+	await openPreview( page );
 	await host.locator( '.da-option--bot' ).click();
 	await expect( host.locator( '#da-q' ) ).toHaveAttribute( 'placeholder', 'Stellen Sie eine Frage' );
 } );
