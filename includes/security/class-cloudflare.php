@@ -21,8 +21,8 @@ final class Cloudflare {
 	/** Refreshed ranges (autoload no). */
 	public const OPTION = 'delta_assistant_cf_ranges';
 
-	public const URL_V4 = 'https://www.cloudflare.com/ips-v4';
-	public const URL_V6 = 'https://www.cloudflare.com/ips-v6';
+	public const URL_V4 = 'https://www.cloudflare.com/ips-v4'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Data, not an asset: the site downloads Cloudflare's IP list on "Refresh" (readme: External services).
+	public const URL_V6 = 'https://www.cloudflare.com/ips-v6'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- The same list for IPv6.
 
 	/** Ranges bundled with the plugin, read from the URLs above on 2026-11-20. */
 	public const BUNDLED = array(
