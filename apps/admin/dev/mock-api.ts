@@ -77,10 +77,17 @@ const settingsState = JSON.parse( JSON.stringify( fixture ) );
 settingsState.settings.instructions = q.get( 'instructions' ) === 'custom' ? 'Answer warmly and sign off with "— Remy".' : '';
 if ( q.get( 'bot' ) ) settingsState.settings.bot_name = q.get( 'bot' );
 if ( q.get( 'position' ) === 'left' ) settingsState.settings.position = 'left'; // ?position=left: the launcher on the left
+// §20.2 agent access: ?abilities=forced-on | forced-off (SIGMA_ABILITIES in wp-config) | off (the setting off) | none (an older server).
+const abilitiesQ = q.get( 'abilities' ) || '';
+settingsState.settings.abilities_enabled = abilitiesQ !== 'off';
+const abilitiesForced = abilitiesQ === 'forced-on' ? true : abilitiesQ === 'forced-off' ? false : null;
+const abilitiesView = () => ( { enabled: abilitiesForced ?? settingsState.settings.abilities_enabled, count: 34, forced: abilitiesForced } );
+if ( abilitiesQ === 'none' ) delete settingsState.settings.abilities_enabled;
 settingsState.instructions_default = INSTRUCTIONS_DEFAULT;
 settingsState.system_rules = SYSTEM_RULES;
 settingsState.instructions_max = 4000;
 let previewAsks = 0;
+let mailTests = 0;
 
 const failedOnce = new Set< string >();
 
@@ -103,7 +110,8 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	}
 	const body = ( data || {} ) as Record< string, unknown >;
 
-	if ( p === '/admin/settings' && method === 'GET' ) return JSON.parse( JSON.stringify( settingsState ) );
+	const settingsView = () => JSON.parse( JSON.stringify( abilitiesQ === 'none' ? settingsState : { ...settingsState, abilities: abilitiesView() } ) );
+	if ( p === '/admin/settings' && method === 'GET' ) return settingsView();
 	const dismissed = p.match( /^\/admin\/notices\/([a-z0-9-]+)\/dismiss$/ );
 	if ( dismissed && method === 'POST' ) return { dismissed: true };
 	if ( p === '/admin/settings' && method === 'POST' ) {
@@ -113,7 +121,12 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			settingsState.settings.instructions = t.trim() === '' || t.trim() === INSTRUCTIONS_DEFAULT.trim() ? '' : t;
 		}
 		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && k in settingsState.settings ) settingsState.settings[ k ] = v;
-		return JSON.parse( JSON.stringify( settingsState ) );
+		return settingsView();
+	}
+	// Send test email (§20.3): 5 per hour per user, then 429 rate_limited with retry_after, as the server does.
+	if ( p === '/admin/mail/test' && method === 'POST' ) {
+		if ( ++mailTests > 5 ) throw fail( 429, 'rate_limited', 'Too many test emails. Try again in an hour.', undefined, 3600 );
+		return { sent: true, to: settingsState.settings.support_email || 'support@example.com', status: { last_error: '' } };
 	}
 	if ( p === '/admin/preview/ask' && method === 'POST' ) {
 		if ( ++previewAsks > 20 ) throw fail( 429, 'rate_limited', 'Too many preview questions. Try again in an hour.', undefined, 3600 );

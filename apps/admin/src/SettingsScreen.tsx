@@ -20,7 +20,7 @@ const AI_STATUS: Record< string, string > = {
 	no_key: __( 'The AI provider has no API key (AI agent → Connection).', 'sigma' ),
 };
 
-type Tab = 'chat-box' | 'agent' | 'human';
+type Tab = 'chat-box' | 'agent' | 'human' | 'advanced';
 
 /** Remy's icon (§8.8): one setting (`launcher_icon`) for the launcher, the teaser, the cards, the chat and the menu. */
 const REMY_ICONS: { id: Exclude< NonNullable< Settings[ 'launcher_icon' ] >, 'image' >; label: string }[] = [
@@ -34,9 +34,10 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 	{ id: 'chat-box', label: __( 'Chat box', 'sigma' ), icon: 'message-circle' },
 	{ id: 'agent', label: __( 'AI agent', 'sigma' ), icon: 'sparkles-2' },
 	{ id: 'human', label: __( 'Human support', 'sigma' ), icon: 'headset' },
+	{ id: 'advanced', label: __( 'Advanced', 'sigma' ), icon: 'adjustments' },
 ];
 
-/** #chat-box, #agent, #human or #setup; anything else is the first tab. */
+/** #chat-box, #agent, #human, #advanced or #setup; anything else is the first tab. */
 function hashView(): Tab | 'setup' {
 	const h = window.location.hash.replace( '#', '' );
 	return h === 'setup' || TABS.some( ( t ) => t.id === h ) ? ( h as Tab | 'setup' ) : 'chat-box';
@@ -74,6 +75,22 @@ export function SettingsScreen() {
 	};
 
 	const clearSaved = useCallback( () => setSaved( '' ), [] );
+
+	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (Advanced is last), also
+	// when the window narrows (a phone turned, a window resized).
+	useEffect( () => {
+		const show = () => {
+			const nav = document.querySelector< HTMLElement >( '.tabs--nav' );
+			const cur = nav?.querySelector< HTMLElement >( '.tabs__tab--current' );
+			if ( ! nav || ! cur ) return;
+			const n = nav.getBoundingClientRect();
+			const c = cur.getBoundingClientRect();
+			if ( c.left < n.left || c.right > n.right ) nav.scrollLeft += c.left - n.left - ( n.width - c.width ) / 2;
+		};
+		show();
+		window.addEventListener( 'resize', show );
+		return () => window.removeEventListener( 'resize', show );
+	}, [ view, data ] );
 
 	if ( ! data ) {
 		return <SettingsLoading error={ error } onRetry={ retry } />;
@@ -147,7 +164,8 @@ export function SettingsScreen() {
 								{ tab === 'chat-box' && <ChatBoxTab { ...props } /> }
 								{ tab === 'agent' && <AgentTab { ...props } /> }
 								{ tab === 'human' && <HumanTab { ...props } /> }
-								<Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice>
+								{ tab === 'advanced' && <AdvancedTab { ...props } /> }
+								{ tab !== 'advanced' && <Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice> }
 							</div>
 						</section>
 					</div>
@@ -837,6 +855,51 @@ function HumanTab( { data, s, set, setData, draft, dirty }: TabProps ) {
 				<TextRow name="human_reply_text" label={ __( 'Home card text', 'sigma' ) } max={ 40 } s={ s } set={ set } defaults={ data.settings.text_defaults } />
 				<TextRow name="continue_human_title" label={ __( '“Continue” title', 'sigma' ) } max={ 40 } s={ s } set={ set } defaults={ data.settings.text_defaults } help={ __( 'For a chat sent to the team.', 'sigma' ) } />
 				<TextRow name="privacy_text_human" label={ __( 'Privacy line', 'sigma' ) } max={ 200 } s={ s } set={ set } defaults={ data.settings.text_defaults } />
+			</Group>
+		</Sections>
+	);
+}
+
+/**
+ * Settings → Advanced (§20.2, §20.6): the kill switch for Sigma's WordPress abilities, which MCP layers (the Delta
+ * theme's gateway, the WordPress MCP Adapter) give to AI agents. SIGMA_ABILITIES in wp-config.php overrides it.
+ */
+function AdvancedTab( { data, s, set }: TabProps ) {
+	const info = data.abilities;
+	const forced = info?.forced ?? null;
+	const on = forced ?? s.abilities_enabled !== false;
+	const count = info?.count ?? 0;
+	return (
+		<Sections>
+			<Group title={ __( 'Agent access', 'sigma' ) }>
+				<Row
+					label={ __( 'AI agents', 'sigma' ) }
+					hint={
+						forced === null
+							? undefined
+							: forced
+							? __( 'SIGMA_ABILITIES is true in wp-config.php, so agent access is on whatever this says.', 'sigma' )
+							: __( 'SIGMA_ABILITIES is false in wp-config.php, so agent access is off whatever this says.', 'sigma' )
+					}
+				>
+					<Toggle
+						label={ __( 'Let AI agents manage Sigma', 'sigma' ) }
+						hint={ __( 'Agents act as the WordPress user they sign in as, with that user’s permissions', 'sigma' ) }
+						checked={ on }
+						disabled={ forced !== null }
+						onChange={ ( v ) => set( 'abilities_enabled', v ) }
+					/>
+					{ info && (
+						<p className="setting__note">
+							{ on
+								? /* translators: %s: number of abilities. */ sprintf( _n( '%s ability is available to agents.', '%s abilities are available to agents.', count, 'sigma' ), count.toLocaleString() )
+								: /* translators: %s: number of abilities. */ sprintf( _n( 'Agents can’t use Sigma’s %s ability.', 'Agents can’t use any of Sigma’s %s abilities.', count, 'sigma' ), count.toLocaleString() ) }
+						</p>
+					) }
+				</Row>
+				<Row label={ __( 'How to connect', 'sigma' ) }>
+					<p className="setting__note">{ __( 'Connect an AI agent through the Delta theme’s MCP or the WordPress MCP Adapter plugin, signed in as a WordPress user.', 'sigma' ) }</p>
+				</Row>
 			</Group>
 		</Sections>
 	);

@@ -58,6 +58,8 @@ export interface Settings {
 	teaser_enabled: boolean;
 	launcher_pulse: boolean;
 	voice_input: boolean;
+	/** §20.2: Sigma's WordPress abilities for AI agents (MCP). Admin only; the abilities can't change it. */
+	abilities_enabled?: boolean;
 	mail_transport: 'php' | 'smtp';
 	smtp_host: string;
 	smtp_port: number;
@@ -120,6 +122,8 @@ export interface SettingsResponse {
 	cloudflare: { source: 'bundled' | 'refreshed'; count: number; fetched_at: string; age_days: number; stale: boolean; behind: boolean };
 	ai_status: string;
 	killed: boolean;
+	/** §20.2: `enabled` after SIGMA_ABILITIES and the setting; `count` is the catalogue size; `forced` is SIGMA_ABILITIES, or null. */
+	abilities?: { enabled: boolean; count: number; forced: boolean | null };
 }
 
 export interface BotAvatar {
