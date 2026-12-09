@@ -35,7 +35,7 @@ final class Turnstile {
 	/** Counter of unreachable events (one-hour window). */
 	private const EVENTS = 'ts:unreachable';
 
-	public const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+	public const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- A server-side API call (token check), not an asset (readme: External services).
 
 	/** Option: hash of the key pair that passed "Test keys" (the switch needs it). */
 	public const TESTED_OPTION = 'delta_assistant_turnstile_tested';

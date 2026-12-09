@@ -193,6 +193,26 @@ final class Knowledge_Base_Test extends Integration_Test_Case {
 		);
 	}
 
+	public function test_other_plugins_query_filters_never_hide_entries_or_docs(): void {
+		// 0.3.0 (Plugin Check): get_posts() calls dropped the explicit suppress_filters, which is its default; this pins it.
+		$active = $this->entry( 'Visible', 'Still here.' );
+		$draft  = $this->entry( 'Draft too', 'Also here.', false );
+		$doc    = $this->doc( 'A doc', '<p>Still read.</p>' );
+		$this->settings( array( 'sources' => array( 'post' ) ) );
+		$hide = static fn(): string => ' AND 1=0';
+		add_filter( 'posts_where', $hide );
+		try {
+			$this->assertSame( array( $active ), wp_list_pluck( Knowledge_Base::active_posts(), 'ID' ) );
+			$this->assertEqualsCanonicalizing( array( $active, $draft ), array_column( Knowledge_Base::titles(), 'id' ) );
+			$this->assertEqualsCanonicalizing( array( $active, $draft ), array_column( Knowledge_Base::query( 'all', '', 1, 20 )['items'], 'id' ) );
+			$corpus = Corpus::build();
+			$this->assertSame( array( $active ), array_column( $corpus['knowledge'], 'id' ) );
+			$this->assertSame( array( 'A doc' ), array_column( $corpus['docs'], 'title' ), 'doc ' . $doc );
+		} finally {
+			remove_filter( 'posts_where', $hide );
+		}
+	}
+
 	public function test_an_answer_from_knowledge_is_answered_lists_the_entry_and_never_shows_the_marker(): void {
 		$id = $this->entry( 'Licence prices', "The Pro licence costs 149 dollars a year for five sites.\nThe Agency licence costs 399 dollars a year." );
 		$this->doc( 'Snippets', '<p>Snippets runs small pieces of code.</p>' );

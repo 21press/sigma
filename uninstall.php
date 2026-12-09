@@ -62,11 +62,10 @@ if ( ! function_exists( 'sigma_uninstall_site' ) ) :
 		// Knowledge base entries (§7.6), with their revisions and meta. Only here: kept data keeps them.
 		foreach ( get_posts(
 			array(
-				'post_type'        => 'da_knowledge',
-				'post_status'      => 'any',
-				'numberposts'      => -1,
-				'fields'           => 'ids',
-				'suppress_filters' => true,
+				'post_type'   => 'da_knowledge',
+				'post_status' => 'any',
+				'numberposts' => -1,
+				'fields'      => 'ids',
 			)
 		) as $delta_assistant_entry ) {
 			wp_delete_post( (int) $delta_assistant_entry, true );
