@@ -947,7 +947,7 @@ msgstr ""
 msgid "I can't help with that here. Would you like to talk to a human?"
 msgstr ""
 
-#: includes/ai/class-answerer.php:654
+#: includes/ai/class-answerer.php:657
 msgid "The AI cannot answer right now. You can still reach the team."
 msgstr ""
 
@@ -1919,7 +1919,7 @@ msgstr ""
 msgid "The entry could not be deleted."
 msgstr ""
 
-#: includes/knowledge/class-knowledge-base.php:654
+#: includes/knowledge/class-knowledge-base.php:652
 #: includes/services/class-knowledge-service.php:204
 msgid "There is no such entry."
 msgstr ""

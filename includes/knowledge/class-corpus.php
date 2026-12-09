@@ -131,14 +131,13 @@ final class Corpus {
 		foreach ( $sources as $type ) {
 			$posts = get_posts(
 				array(
-					'post_type'        => $type,
-					'post_status'      => 'publish',
-					'has_password'     => false,
-					'numberposts'      => -1,
-					'orderby'          => 'ID',
-					'order'            => 'ASC',
-					'suppress_filters' => true,
-					'no_found_rows'    => true,
+					'post_type'     => $type,
+					'post_status'   => 'publish',
+					'has_password'  => false,
+					'numberposts'   => -1,
+					'orderby'       => 'ID',
+					'order'         => 'ASC',
+					'no_found_rows' => true,
 				)
 			);
 			foreach ( $posts as $post ) {
