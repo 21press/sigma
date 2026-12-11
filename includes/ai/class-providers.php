@@ -810,14 +810,7 @@ final class Providers {
 			return self::unknown();
 		}
 		$item  = self::item( $id );
-		$input = array_intersect_key( $fields, array_flip( array( 'base_url', 'api_version', 'deployment', 'test_model' ) ) );
-		if ( ! self::base_url_editable( $id ) ) {
-			unset( $input['base_url'] );
-		}
-		if ( 'azure' !== self::preset_of( $id ) ) {
-			unset( $input['api_version'], $input['deployment'] );
-		}
-		$clean = self::clean_connection( array_map( 'strval', $input ) );
+		$clean = self::clean_connection( self::connection_input( $id, $fields ) );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
@@ -846,6 +839,81 @@ final class Providers {
 		}
 		self::write( array( $id => $item ) );
 		return true;
+	}
+
+	/**
+	 * The connection fields a provider takes from the given ones: the base URL only where it is editable,
+	 * Azure's fields only for Azure.
+	 *
+	 * @param string               $id     Id.
+	 * @param array<string, mixed> $fields Fields.
+	 * @return array<string, string>
+	 */
+	private static function connection_input( string $id, array $fields ): array {
+		$input = array_intersect_key( $fields, array_flip( array( 'base_url', 'api_version', 'deployment', 'test_model' ) ) );
+		if ( ! self::base_url_editable( $id ) ) {
+			unset( $input['base_url'] );
+		}
+		if ( 'azure' !== self::preset_of( $id ) ) {
+			unset( $input['api_version'], $input['deployment'] );
+		}
+		return array_map( 'strval', $input );
+	}
+
+	/**
+	 * Check a save without saving anything: the connection, a custom provider's name and a new key.
+	 *
+	 * @param string               $id     Id.
+	 * @param array<string, mixed> $fields Fields, as save() and set_key() take them.
+	 * @return true|\WP_Error
+	 */
+	public static function validate( string $id, array $fields ) {
+		if ( ! self::exists( $id ) ) {
+			return self::unknown();
+		}
+		$key = $fields['key'] ?? null;
+		if ( is_string( $key ) && '' !== trim( $key ) ) {
+			$enc = self::encrypt_key( $key );
+			if ( is_wp_error( $enc ) ) {
+				return $enc;
+			}
+		}
+		if ( ! self::is_compat( $id ) ) {
+			return true;
+		}
+		$clean = self::clean_connection( self::connection_input( $id, $fields ) );
+		if ( is_wp_error( $clean ) ) {
+			return $clean;
+		}
+		if ( array_key_exists( 'name', $fields ) && 'custom' === self::preset_of( $id ) ) {
+			$name = self::clean_name( (string) $fields['name'], $id );
+			if ( is_wp_error( $name ) ) {
+				return $name;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a save would clear the stored key: a new host for the base URL, with no new key.
+	 *
+	 * @param string               $id     Id.
+	 * @param array<string, mixed> $fields Fields.
+	 */
+	public static function clears_key( string $id, array $fields ): bool {
+		if ( ! self::is_compat( $id ) || '' === self::stored_key( $id ) ) {
+			return false;
+		}
+		$key = $fields['key'] ?? null;
+		if ( is_string( $key ) && '' !== trim( $key ) ) {
+			return false;
+		}
+		$input = self::connection_input( $id, $fields );
+		if ( ! array_key_exists( 'base_url', $input ) ) {
+			return false;
+		}
+		$clean = self::clean_connection( array( 'base_url' => $input['base_url'] ) );
+		return ! is_wp_error( $clean ) && self::url_host( self::base_url_with( $id, $clean['base_url'] ) ) !== self::host( $id );
 	}
 
 	/**

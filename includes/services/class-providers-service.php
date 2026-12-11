@@ -121,12 +121,19 @@ final class Providers_Service {
 	 * rules) and, for an OpenAI-compatible one, its connection.
 	 *
 	 * @param string               $id     Provider id.
-	 * @param array<string, mixed> $fields key (string), base_url, api_version, deployment, test_model, name.
+	 * @param array<string, mixed> $fields   key (string), base_url, api_version, deployment, test_model, name.
+	 * @param bool                 $keep_key Refuse a new address that would clear the stored key (the
+	 *                                       ability: removing a key is sigma/remove-provider's job).
 	 * @return array<string, mixed>|\WP_Error The provider.
 	 */
-	public static function save( string $id, array $fields ) {
-		if ( ! Providers::exists( $id ) ) {
-			return Providers::unknown();
+	public static function save( string $id, array $fields, bool $keep_key = false ) {
+		// Check everything first: a refused field leaves the stored key and the connection as they were.
+		$valid = Providers::validate( $id, $fields );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		if ( $keep_key && Providers::clears_key( $id, $fields ) ) {
+			return Providers::invalid( 'base_url', __( 'A new address clears the saved key. Send the key with it, or remove the key first with sigma/remove-provider.', 'sigma' ) );
 		}
 		$key = isset( $fields['key'] ) && is_string( $fields['key'] ) ? $fields['key'] : null;
 		if ( null !== $key && '' === trim( $key ) ) {

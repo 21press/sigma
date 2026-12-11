@@ -332,6 +332,37 @@ final class Abilities_Test extends Integration_Test_Case {
 		$this->assertTrue( Settings::secret_status( 'anthropic_key' )['set'], 'set-secret stored the key' );
 	}
 
+	public function test_update_provider_never_removes_a_key(): void {
+		$id = (string) \TwentyOnePress\Sigma\AI\Providers::add_custom( 'Lab', 'https://lab.example.com/v1', self::SECRETS['provider_key'] );
+		$moved = $this->run_ability(
+			'sigma/update-provider',
+			array(
+				'id'       => $id,
+				'base_url' => 'https://elsewhere.example.net/v1',
+			)
+		);
+		$this->assertSame( 400, $moved->get_status(), 'a new host without the key is refused' );
+		$this->assertSame( 'base_url', $moved->as_error()->get_error_data()['field'] );
+		$this->assertStringContainsString( 'sigma/remove-provider', $moved->as_error()->get_error_message() );
+		$this->assertSame( self::SECRETS['provider_key'], \TwentyOnePress\Sigma\AI\Providers::key( $id ), 'the key stays' );
+		$this->assertSame( 'https://lab.example.com/v1', \TwentyOnePress\Sigma\AI\Providers::profile( $id )['base_url'] );
+
+		$this->assertSame( 200, $this->run_ability( 'sigma/update-provider', array( 'id' => $id, 'base_url' => 'https://lab.example.com/v2' ) )->get_status(), 'the same host is fine' );
+		$this->assertSame(
+			200,
+			$this->run_ability(
+				'sigma/update-provider',
+				array(
+					'id'       => $id,
+					'base_url' => 'https://elsewhere.example.net/v1',
+					'key'      => 'sk-new-fixture-key-0000',
+				)
+			)->get_status(),
+			'with the key it moves'
+		);
+		$this->assertSame( 'sk-new-fixture-key-0000', \TwentyOnePress\Sigma\AI\Providers::key( $id ) );
+	}
+
 	public function test_update_settings_refuses_secrets_stored_fields_and_agent_access(): void {
 		foreach ( array( 'anthropic_key', 'smtp_password', 'anthropic_key_enc', 'turnstile_last4', 'abilities_enabled', 'no_such_setting' ) as $key ) {
 			$response = $this->run_ability( 'sigma/update-settings', array( 'settings' => array( $key => 'false' ) ) );

@@ -278,6 +278,29 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 		$this->assertSame( self::KEYS['custom'], Providers::key( $id ), 'a key that comes with the change is kept' );
 	}
 
+	public function test_a_refused_field_removes_nothing(): void {
+		$id = $this->call(
+			'POST',
+			'/admin/providers/custom',
+			array(
+				'name'     => 'Gateway',
+				'base_url' => 'https://llm.example.com/v1',
+				'key'      => self::KEYS['custom'],
+			)
+		)->get_data()['id'];
+		foreach ( array(
+			array( 'base_url' => 'http://bad.example.com/v1' ),
+			array( 'name' => 'OpenAI' ),
+			array( 'test_model' => 'bad model id' ),
+		) as $bad ) {
+			$response = $this->call( 'POST', "/admin/providers/{$id}", array( 'key' => '' ) + $bad );
+			$this->assertSame( 400, $response->get_status(), (string) wp_json_encode( $bad ) );
+			$this->assertSame( self::KEYS['custom'], Providers::key( $id ), 'the key is still there: ' . wp_json_encode( $bad ) );
+		}
+		$this->assertSame( 'https://llm.example.com/v1', Providers::profile( $id )['base_url'] );
+		$this->assertSame( 400, $this->call( 'POST', '/admin/providers/google', array( 'key' => 'short' ) )->get_status() );
+	}
+
 	public function test_custom_providers_are_added_twice_named_uniquely_and_deleted(): void {
 		$first = $this->call(
 			'POST',

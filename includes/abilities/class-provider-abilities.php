@@ -83,7 +83,7 @@ final class Provider_Abilities {
 			),
 			'update-provider'         => array(
 				'label'       => __( 'Set up an API provider', 'sigma' ),
-				'description' => __( 'Save a provider\'s API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. To remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one.', 'sigma' ),
+				'description' => __( 'Save a provider\'s API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL on another host needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::write( false, true ),
 				'input'       => array(
@@ -100,7 +100,7 @@ final class Provider_Abilities {
 					'required'   => array( 'id' ),
 				),
 				'output'      => $provider,
-				'execute'     => static fn( array $input ) => Providers_Service::save( (string) $input['id'], array_intersect_key( $input, array_flip( array_merge( array( 'key' ), Providers_Service::CONNECTION ) ) ) ),
+				'execute'     => static fn( array $input ) => Providers_Service::save( (string) $input['id'], array_intersect_key( $input, array_flip( array_merge( array( 'key' ), Providers_Service::CONNECTION ) ) ), true ),
 			),
 			'add-custom-provider'     => array(
 				'label'       => __( 'Add a custom API provider', 'sigma' ),
