@@ -32,6 +32,13 @@ w.ReactJSXRuntime = JSXRuntime;
 const q0 = new URLSearchParams( location.search );
 w.SigmaAdmin = { canManage: true, adminUrl: `${ location.origin }/wp-admin/admin.php`, homeUrl: location.origin + '/', restRoot: '/wp-json/', nonce: 'test', botName: q0.get( 'bot' ) || 'Sigma', widgetI18n: q0.get( 'lang' ) === 'de' ? { 'Ask a question': 'Stellen Sie eine Frage' } : {} };
 
+// ?remyicon=1: the header icon as PHP sends it for a built-in (Remy_Icon::header_icon): the default accents' discs,
+// light #1d1d1f with a white mark and dark #f5f5f7 with a #15171b mark (fixture SVGs in the same shape).
+if ( q0.get( 'remyicon' ) === '1' ) {
+	const disc = ( bg: string, ink: string ) => 'data:image/svg+xml;utf8,' + encodeURIComponent( `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="${ bg }"/><path fill="${ ink }" d="M15.75 8.17a2.19 2.19 0 0 1 2.19 2.19v5.98a2.19 2.19 0 0 1 -4.39 0v-5.98a2.19 2.19 0 0 1 2.19 -2.19zM23.53 8.17a2.19 2.19 0 0 1 2.19 2.19v5.98a2.19 2.19 0 0 1 -4.39 0v-5.98a2.19 2.19 0 0 1 2.19 -2.19z"/></svg>` );
+	( w.SigmaAdmin as { remyIcon: unknown } ).remyIcon = { kind: 'builtin', url: disc( '#1d1d1f', '#ffffff' ), url_dark: disc( '#f5f5f7', '#15171b' ) };
+}
+
 // ?notices=all: one of each notice PHP sends in SigmaAdmin.notices (sample texts for the harness); ?notices=moved: only
 // the §21.4 upgrade notice, as an upgraded site's Settings screen gets it.
 if ( q0.get( 'notices' ) === 'moved' ) {
