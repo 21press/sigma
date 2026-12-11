@@ -26,6 +26,9 @@
 - Agent access is on by default. Turn it off under Sigma → MCP Access or with `SIGMA_ABILITIES` in wp-config.php. Agents can't turn it back on.
 - Developers: the logic behind the admin REST moved into `includes/services/`, shared by the REST controllers and the abilities. `Settings::schema()` describes every setting once. The new `sigma_ability_executed` action fires after each ability, with every `key` redacted. New admin routes: `/admin/providers*` and `GET /admin/abilities`; the settings section `advanced` is now `mcp`.
 
+**Admin look**
+- The admin uses the Alpha UI kit `ca3701f` (was `3adbf95`): greys that match the Delta theme's admin, and a neutral dark mode instead of a blue-grey one. The save bar stays pinned to the bottom of the window with its buttons on the left.
+
 **Fixes**
 - Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.
 

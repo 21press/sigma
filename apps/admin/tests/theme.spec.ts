@@ -109,8 +109,8 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect.poll( appBg ).toBe( 'rgb(29, 35, 39)' );
-	await expect.poll( bodyBg ).toBe( 'rgb(29, 35, 39)' ); // the page itself, the same as the app's canvas
+	await expect.poll( appBg ).toBe( 'rgb(30, 30, 30)' );
+	await expect.poll( bodyBg ).toBe( 'rgb(30, 30, 30)' ); // the page itself, the same as the app's canvas
 	// The bottom of the window, below the app's box on this tall viewport: what paints there is the body, dark.
 	const below = await page.evaluate( () => {
 		const app = document.querySelector( '.sigma-admin' ) as HTMLElement;
@@ -122,9 +122,26 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 	expect( below.hit ).toBe( 'page' );
 
 	await page.reload();
-	await expect.poll( bodyBg ).toBe( 'rgb(29, 35, 39)' ); // also right after a reload
+	await expect.poll( bodyBg ).toBe( 'rgb(30, 30, 30)' ); // also right after a reload
 
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="light"]' ) ).toBeVisible();
 	await expect.poll( bodyBg ).toBe( light ); // back to wp-admin's own page in light
+} );
+
+test( 'dark: hints on the accent-soft fill (a picked Setup tile, the active Select option) use the lighter secondary text, AA', async ( { page } ) => {
+	// The wizard has no switch: dark is picked on Settings and kept (localStorage).
+	await page.goto( '/?screen=settings&providers=empty#agent' );
+	await toggle( page ).click();
+	await page.goto( '/?screen=settings&providers=empty#setup' );
+	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
+	const secondary = ( sel: string ) => page.locator( sel ).first().evaluate( ( el ) => getComputedStyle( el ).getPropertyValue( '--color-text-secondary' ).trim().toLowerCase() );
+	await page.locator( '.ptile' ).first().click();
+	await expect( page.locator( '.ptile.is-on' ) ).toHaveCount( 1 );
+	await expect.poll( () => secondary( '.ptile.is-on' ) ).toBe( '#a7aaad' );
+	await expect.poll( () => secondary( '.ptile:not(.is-on)' ) ).toBe( '#949494' );
+	await page.goto( '/?screen=settings&providers=many#agent' );
+	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
+	await page.locator( '#da-provider' ).click();
+	await expect.poll( () => secondary( '.select__option.is-active' ) ).toBe( '#a7aaad' );
 } );
