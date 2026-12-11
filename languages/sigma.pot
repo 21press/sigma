@@ -1156,7 +1156,7 @@ msgstr ""
 
 #: includes/ai/class-anthropic-provider.php:340
 #: includes/ai/class-google-provider.php:337
-#: includes/ai/class-openai-provider.php:394
+#: includes/ai/class-openai-provider.php:435
 msgid "The AI is not available right now."
 msgstr ""
 
@@ -1164,85 +1164,85 @@ msgstr ""
 msgid "No Google API key is set."
 msgstr ""
 
-#: includes/ai/class-openai-provider.php:119
+#: includes/ai/class-openai-provider.php:151
 msgid "The provider's base URL must start with https:// (or http:// for this server)."
 msgstr ""
 
-#: includes/ai/class-openai-provider.php:131
+#: includes/ai/class-openai-provider.php:163
 msgid "No API key is set."
 msgstr ""
 
-#: includes/ai/class-openai-provider.php:131
+#: includes/ai/class-openai-provider.php:163
 msgid "No OpenAI API key is set."
 msgstr ""
 
 #: includes/ai/class-providers.php:296
-#: includes/ai/class-providers.php:1260
+#: includes/ai/class-providers.php:1277
 msgid "Test provider"
 msgstr ""
 
-#: includes/ai/class-providers.php:755
+#: includes/ai/class-providers.php:772
 #: includes/class-settings.php:1176
 msgid "That does not look like an API key."
 msgstr ""
 
-#: includes/ai/class-providers.php:1075
+#: includes/ai/class-providers.php:1092
 msgid "Another change to the providers is being saved. Try again in a moment."
 msgstr ""
 
 #. translators: %d: most custom providers.
-#: includes/ai/class-providers.php:1097
+#: includes/ai/class-providers.php:1114
 msgid "A site can have up to %d custom providers. Remove one first."
 msgstr ""
 
-#: includes/ai/class-providers.php:1108
+#: includes/ai/class-providers.php:1125
 msgid "Enter the service's base URL."
 msgstr ""
 
-#: includes/ai/class-providers.php:1184
+#: includes/ai/class-providers.php:1201
 msgid "The base URL must be https (http only for this server, such as Ollama)."
 msgstr ""
 
-#: includes/ai/class-providers.php:1187
+#: includes/ai/class-providers.php:1204
 msgid "That address is the server's own cloud metadata service, not an AI provider."
 msgstr ""
 
-#: includes/ai/class-providers.php:1196
+#: includes/ai/class-providers.php:1213
 msgid "A model or deployment name has letters, digits and . _ : / - @ only."
 msgstr ""
 
-#: includes/ai/class-providers.php:1204
+#: includes/ai/class-providers.php:1221
 msgid "The Azure API version looks like 2024-10-21."
 msgstr ""
 
 #. translators: %d: most characters.
-#: includes/ai/class-providers.php:1257
+#: includes/ai/class-providers.php:1274
 msgid "Give the provider a name of up to %d characters."
 msgstr ""
 
-#: includes/ai/class-providers.php:1268
+#: includes/ai/class-providers.php:1285
 msgid "A built-in provider has this name."
 msgstr ""
 
-#: includes/ai/class-providers.php:1279
+#: includes/ai/class-providers.php:1296
 msgid "Another custom provider has this name."
 msgstr ""
 
-#: includes/ai/class-providers.php:1480
+#: includes/ai/class-providers.php:1497
 msgid "The AI provider has no API key. Add it in Settings → API Providers."
 msgstr ""
 
-#: includes/ai/class-providers.php:1480
+#: includes/ai/class-providers.php:1497
 msgid "Choose a provider in Settings → API Providers."
 msgstr ""
 
-#: includes/ai/class-providers.php:1555
+#: includes/ai/class-providers.php:1572
 #: includes/class-settings.php:848
 msgid "The AI agent uses this provider. Choose another provider in AI agent → Connection first."
 msgstr ""
 
-#: includes/ai/class-providers.php:1581
-#: includes/services/class-providers-service.php:259
+#: includes/ai/class-providers.php:1598
+#: includes/services/class-providers-service.php:260
 msgid "There is no such provider."
 msgstr ""
 
@@ -2572,76 +2572,76 @@ msgstr ""
 msgid "That is 5 test emails this hour. Try again later."
 msgstr ""
 
-#: includes/services/class-providers-service.php:140
+#: includes/services/class-providers-service.php:141
 msgid "A new address needs its key in the same call, or use sigma/remove-provider."
 msgstr ""
 
-#: includes/services/class-providers-service.php:289
+#: includes/services/class-providers-service.php:290
 msgid "Connected."
 msgstr ""
 
-#: includes/services/class-providers-service.php:299
+#: includes/services/class-providers-service.php:300
 msgid "Connected (the model answered, without text, inside the 16-token test)."
 msgstr ""
 
-#: includes/services/class-providers-service.php:315
-#: includes/services/class-providers-service.php:324
-#: includes/services/class-providers-service.php:422
+#: includes/services/class-providers-service.php:316
+#: includes/services/class-providers-service.php:325
+#: includes/services/class-providers-service.php:423
 msgid "No API key is set for this provider."
 msgstr ""
 
-#: includes/services/class-providers-service.php:321
-#: includes/services/class-providers-service.php:416
+#: includes/services/class-providers-service.php:322
+#: includes/services/class-providers-service.php:417
 #: build/admin/admin.js:5063
 msgid "Fill in the base URL first."
 msgstr ""
 
-#: includes/services/class-providers-service.php:328
+#: includes/services/class-providers-service.php:329
 #: build/admin/admin.js:5065
 msgid "Fill in the Azure deployment and API version first."
 msgstr ""
 
-#: includes/services/class-providers-service.php:340
+#: includes/services/class-providers-service.php:341
 #: build/admin/admin.js:5064
 msgid "Load models, then pick one to test with."
 msgstr ""
 
 #. translators: %d: seconds to wait.
-#: includes/services/class-providers-service.php:358
+#: includes/services/class-providers-service.php:359
 msgid "Too many tries for this provider. Wait %d second and try again."
 msgid_plural "Too many tries for this provider. Wait %d seconds and try again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/services/class-providers-service.php:413
+#: includes/services/class-providers-service.php:414
 msgid "Azure OpenAI lists deployments in the Azure portal, not through this API. Type the deployment name."
 msgstr ""
 
-#: includes/services/class-providers-service.php:513
+#: includes/services/class-providers-service.php:519
 msgid "The provider refused the key."
 msgstr ""
 
-#: includes/services/class-providers-service.php:514
+#: includes/services/class-providers-service.php:520
 msgid "The provider does not know this model or address. Check the base URL and the model."
 msgstr ""
 
-#: includes/services/class-providers-service.php:515
+#: includes/services/class-providers-service.php:521
 msgid "The provider is rate limiting this key, or its quota is used up."
 msgstr ""
 
-#: includes/services/class-providers-service.php:516
+#: includes/services/class-providers-service.php:522
 msgid "The model's context is too small: pick a model with a larger context, or lower context_budget with sigma/update-settings."
 msgstr ""
 
-#: includes/services/class-providers-service.php:517
+#: includes/services/class-providers-service.php:523
 msgid "The provider answered with a redirect. Sigma never follows one with your key; check the base URL."
 msgstr ""
 
-#: includes/services/class-providers-service.php:518
+#: includes/services/class-providers-service.php:524
 msgid "The provider could not be reached from this server."
 msgstr ""
 
-#: includes/services/class-providers-service.php:519
+#: includes/services/class-providers-service.php:525
 msgid "The provider answered with an error."
 msgstr ""
 

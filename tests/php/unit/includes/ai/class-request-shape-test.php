@@ -145,6 +145,7 @@ final class Request_Shape_Test extends Unit_Test_Case {
 					'deployment'   => 'gpt-4o-mini',
 					'needs_key'    => $preset['needs_key'],
 					'stream_usage' => $preset['stream_usage'],
+					'reasoning'    => array( 'some-model' => 'none' ), // Only OpenRouter may send it.
 				),
 				$local ? '' : 'sk-test'
 			);
@@ -284,6 +285,41 @@ final class Request_Shape_Test extends Unit_Test_Case {
 		$this->assertContains( 'role developer not allowed', $compat( 'ollama', array( array( 'role' => 'developer' ) + $system, $turn ) ) );
 		$this->assertContains( 'thinking disabled sent to Sonnet 5.5 (refused)', Request_Shape::errors( 'anthropic', array( 'body' => array( 'model' => 'claude-sonnet-5-5', 'thinking' => array( 'type' => 'disabled' ) ) ) ) );
 		$this->assertContains( 'reasoning_effort none refused by gpt-6.2-sol', Request_Shape::errors( 'openai', array( 'body' => array( 'model' => 'gpt-6.2-sol', 'reasoning_effort' => 'none' ) ) ) );
+	}
+
+	public function test_openrouter_alone_gets_the_lowest_reasoning_effort_with_the_reasoning_left_out(): void {
+		$clients = self::clients();
+		list( $prompt, $turns ) = self::chat();
+		$this->assertSame(
+			array(
+				'effort'  => 'none',
+				'exclude' => true,
+			),
+			$clients['openrouter']->body( $prompt, $turns, array( 'model' => 'some-model' ) )['reasoning']
+		);
+		$this->assertArrayNotHasKey( 'reasoning', $clients['openrouter']->body( $prompt, $turns, array( 'model' => 'other-model' ) ), 'a model not loaded: nothing' );
+		foreach ( array( 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom' ) as $preset ) {
+			$this->assertArrayNotHasKey( 'reasoning', $clients[ $preset ]->body( $prompt, $turns, array( 'model' => 'some-model' ) ), $preset );
+		}
+		$this->assertArrayNotHasKey( 'reasoning', $clients['openai']->body( $prompt, $turns, array( 'model' => 'gpt-6-luna' ) ) );
+		$this->assertNotEmpty( Request_Shape::errors( 'xai', array( 'body' => array( 'reasoning' => array( 'effort' => 'none' ) ) ) ), 'the checker refuses it elsewhere' );
+	}
+
+	public function test_openrouter_effort_follows_the_model_list(): void {
+		$effort = static fn( array $reasoning, array $params = array( 'reasoning' ) ): string => OpenAI_Provider::openrouter_effort(
+			array(
+				'supported_parameters' => $params,
+				'reasoning'            => $reasoning,
+			)
+		);
+		// Entries as OpenRouter's GET /api/v1/models lists them (2026-12-11).
+		$this->assertSame( 'none', $effort( array( 'mandatory' => false ) ), 'nvidia/nemotron-3.5-super-vl:free' );
+		$this->assertSame( 'none', $effort( array( 'mandatory' => false, 'default_enabled' => true, 'supported_efforts' => array( 'high', 'medium', 'none' ) ) ), 'nemotron-3-ultra' );
+		$this->assertSame( 'minimal', $effort( array( 'mandatory' => true, 'supported_efforts' => array( 'max', 'xhigh', 'high', 'medium', 'low', 'minimal' ) ) ), 'meta/muse-ember-1.1:free' );
+		$this->assertSame( 'minimal', $effort( array( 'mandatory' => true ) ), 'recursive/flint-v1.1:free' );
+		$this->assertSame( 'low', $effort( array( 'mandatory' => true, 'supported_efforts' => array( 'high', 'low' ) ) ) );
+		$this->assertSame( 'medium', $effort( array( 'mandatory' => false, 'supported_efforts' => array( 'high', 'medium' ) ) ), 'none not listed' );
+		$this->assertSame( '', $effort( array(), array( 'max_tokens' ) ), 'no reasoning parameter: nothing sent' );
 	}
 
 	public function test_prompt_turns_start_with_the_user_and_alternate(): void {

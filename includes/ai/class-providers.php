@@ -359,6 +359,23 @@ final class Providers {
 	}
 
 	/**
+	 * What the OpenAI-compatible driver gets: the profile, plus for OpenRouter each loaded model's lowest
+	 * reasoning effort (`reasoning`: model id => effort, from Load models).
+	 *
+	 * @param string $id Id.
+	 * @return array<string, mixed>
+	 */
+	public static function driver_profile( string $id ): array {
+		$reasoning = array();
+		foreach ( 'openrouter' === self::preset_of( $id ) ? self::live( $id ) : array() as $m ) {
+			if ( '' !== (string) ( $m['reasoning'] ?? '' ) ) {
+				$reasoning[ (string) $m['id'] ] = (string) $m['reasoning'];
+			}
+		}
+		return array( 'reasoning' => $reasoning ) + self::profile( $id );
+	}
+
+	/**
 	 * The host a provider's key goes to (lowercase; '' for a native, whose host is fixed in its driver).
 	 *
 	 * @param string $id Id.
@@ -1509,7 +1526,7 @@ final class Providers {
 			return $custom;
 		}
 		if ( self::is_compat( $id ) ) {
-			return OpenAI_Provider::compatible( $id, self::profile( $id ), self::key( $id ) );
+			return OpenAI_Provider::compatible( $id, self::driver_profile( $id ), self::key( $id ) );
 		}
 		return match ( $id ) {
 			'mock'   => new Mock_Provider(),

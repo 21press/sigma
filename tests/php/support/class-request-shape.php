@@ -23,7 +23,9 @@
  *   at most one `system` message and only first (no `developer`: not every server knows it); `max_tokens`;
  *   no `reasoning_effort`; `stream_options` only where the preset asks for stream usage. Perplexity: after
  *   the system message, user and assistant strictly alternate, from the user. Azure: the deployment and
- *   api-version in the URL and the key in an `api-key` header.
+ *   api-version in the URL and the key in an `api-key` header. OpenRouter alone may get its unified `reasoning`
+ *   parameter (openrouter.ai/docs/use-cases/reasoning-tokens): `effort` (none, minimal, low, medium, high, xhigh,
+ *   max) or `max_tokens`, not both, plus `exclude`.
  *
  * @package TwentyOnePress\Sigma\Tests
  */
@@ -331,7 +333,22 @@ final class Request_Shape {
 	 * @return list<string>
 	 */
 	private static function compatible( string $preset, array $body, array $headers, string $url, bool $stream ): array {
-		$errors = self::unknown_keys( $body, array( 'model', 'messages', 'max_tokens', 'stream', 'stream_options' ) );
+		$errors = self::unknown_keys( $body, array_merge( array( 'model', 'messages', 'max_tokens', 'stream', 'stream_options' ), 'openrouter' === $preset ? array( 'reasoning' ) : array() ) );
+		if ( isset( $body['reasoning'] ) ) {
+			$r = (array) $body['reasoning'];
+			foreach ( array_diff( array_keys( $r ), array( 'effort', 'max_tokens', 'exclude', 'enabled' ) ) as $key ) {
+				$errors[] = "unexpected reasoning field {$key}";
+			}
+			if ( isset( $r['effort'] ) && ! in_array( $r['effort'], array( 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max' ), true ) ) {
+				$errors[] = 'reasoning.effort not a known level';
+			}
+			if ( isset( $r['effort'], $r['max_tokens'] ) ) {
+				$errors[] = 'reasoning.effort and reasoning.max_tokens together';
+			}
+			if ( isset( $r['exclude'] ) && ! is_bool( $r['exclude'] ) ) {
+				$errors[] = 'reasoning.exclude not a boolean';
+			}
+		}
 		if ( '' === trim( (string) ( $body['model'] ?? '' ) ) ) {
 			$errors[] = 'model missing';
 		}

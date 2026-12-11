@@ -121,11 +121,23 @@ final class Compatible_Stub_Test extends Integration_Test_Case {
 		};
 		$saved = Providers_Service::save( $preset, $fields );
 		$this->assertIsArray( $saved, $preset . ' saved: ' . ( is_wp_error( $saved ) ? $saved->get_error_message() : '' ) );
+		// A loaded model with a reasoning effort, on every preset: only OpenRouter may send it.
+		Providers::store_live(
+			$preset,
+			array(
+				array(
+					'id'        => 'stub-small',
+					'label'     => 'Stub small',
+					'context'   => 0,
+					'reasoning' => 'none',
+				),
+			)
+		);
 		if ( ! Providers::base_url_editable( $preset ) || 'azure' === $preset ) {
 			$base = 'azure' === $preset ? self::$base . '/azure' : $stub;
 			add_filter(
 				'sigma_provider',
-				static fn( $provider, string $id ) => $id === $preset ? OpenAI_Provider::compatible( $id, array( 'base_url' => $base ) + Providers::profile( $id ), Providers::key( $id ) ) : $provider,
+				static fn( $provider, string $id ) => $id === $preset ? OpenAI_Provider::compatible( $id, array( 'base_url' => $base ) + Providers::driver_profile( $id ), Providers::key( $id ) ) : $provider,
 				10,
 				2
 			);
@@ -159,6 +171,54 @@ final class Compatible_Stub_Test extends Integration_Test_Case {
 		$this->assertSame( $preset, $requests[0]['preset'] );
 		$this->assertSame( array( 'system', 'user' ), array_column( $requests[0]['body']['messages'], 'role' ), 'one system message: the test has no dynamic part' );
 		$this->assertSame( array( true, 'ok' ), array( $result['ok'], $result['code'] ), $result['message'] );
+		$this->assertSame(
+			'openrouter' === $preset ? array(
+				'effort'  => 'none',
+				'exclude' => true,
+			) : null,
+			$requests[0]['body']['reasoning'] ?? null,
+			'OpenRouter alone gets the reasoning parameter'
+		);
+	}
+
+	public function test_load_models_keeps_each_openrouter_models_lowest_reasoning_effort(): void {
+		Providers_Service::save( 'openrouter', array( 'key' => self::KEY ) );
+		$model = static fn( string $id, array $reasoning, bool $param = true ): array => array(
+			'id'                   => $id,
+			'name'                 => $id,
+			'context_length'       => 1000,
+			'supported_parameters' => $param ? array( 'max_tokens', 'reasoning', 'include_reasoning' ) : array( 'max_tokens' ),
+			'reasoning'            => $reasoning,
+		);
+		// Entries shaped like OpenRouter's GET /api/v1/models (2026-12-11).
+		$this->answer_http(
+			fn( string $url ) => 'https://openrouter.ai/api/v1/models' === $url ? self::json(
+				200,
+				array(
+					'data' => array(
+						$model( 'a/off:free', array( 'mandatory' => false ) ),
+						$model( 'a/listed:free', array( 'mandatory' => false, 'supported_efforts' => array( 'high', 'medium', 'none' ) ) ),
+						$model( 'a/mandatory:free', array( 'mandatory' => true, 'supported_efforts' => array( 'max', 'high', 'low', 'minimal' ) ) ),
+						$model( 'a/mandatory-unlisted:free', array( 'mandatory' => true ) ),
+						$model( 'a/plain:free', array(), false ),
+					),
+				)
+			) : new \WP_Error( 'unexpected', $url )
+		);
+		$this->assertIsArray( Providers_Service::refresh( 'openrouter' ) );
+		$this->assertSame(
+			array(
+				'a/off:free'                => 'none',
+				'a/listed:free'             => 'none',
+				'a/mandatory:free'          => 'minimal',
+				'a/mandatory-unlisted:free' => 'minimal',
+			),
+			Providers::driver_profile( 'openrouter' )['reasoning']
+		);
+		$this->assertArrayNotHasKey( 'reasoning', Providers_Service::models( 'openrouter' )[0], 'not in the admin\'s model list' );
+		$body = Providers::client( 'openrouter' )->body( new Prompt( 'Rules', '' ), array( array( 'role' => 'user', 'content' => 'Hi' ) ), array( 'model' => 'a/mandatory:free' ) );
+		$this->assertSame( array( 'effort' => 'minimal', 'exclude' => true ), $body['reasoning'] );
+		$this->assertArrayNotHasKey( 'reasoning', Providers::client( 'openrouter' )->body( new Prompt( 'Rules', '' ), array( array( 'role' => 'user', 'content' => 'Hi' ) ), array( 'model' => 'a/plain:free' ) ) );
 	}
 
 	/**
