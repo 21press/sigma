@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { post } from './api';
 import type { Settings, SettingsResponse } from './types';
 import { __ } from '@wordpress/i18n';
+import { Icon } from './ui';
 
 type PreviewConfig = Record< string, any >; // eslint-disable-line @typescript-eslint/no-explicit-any -- the widget's /config shape, built here
 type Win = Window & { SigmaWidget?: Record< string, unknown >; __daBooted?: 1 };
@@ -240,17 +241,27 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 		};
 	}, [ visible ] );
 
-	if ( ! visible || status === 'ready' ) return null;
+	// A failed preview's card can be closed on a phone (for this page load), where it covers the screen's own
+	// buttons (Add provider on API Providers). Wider screens have room for it; the button shows only below 783px.
+	const [ dismissed, setDismissed ] = useState( false );
+
+	// Above the Settings save bar while it shows (--save-bar-height, §21.11), so it never covers Save on a phone.
+	if ( ! visible || status === 'ready' || dismissed ) return null;
 	const side = s.position === 'left' ? 'left' : 'right';
 	return (
-		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `${ Math.max( 0, s.offset_y ) }px` } } role="status">
+		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `calc(${ Math.max( 0, s.offset_y ) }px + var(--save-bar-height, 0px))` } } role="status">
 			{ status === 'loading' ? (
 				<>
 					<span className="spinner spinner--sm" aria-hidden="true" />
 					{ __( 'Loading preview…', 'sigma' ) }
 				</>
 			) : (
-				__( 'The chat box preview couldn\'t load. The settings still work; reload the page to try again.', 'sigma' )
+				<>
+					<span>{ __( 'The chat box preview couldn\'t load. The settings still work; reload the page to try again.', 'sigma' ) }</span>
+					<button type="button" className="preview-loading__close" aria-label={ __( 'Close the preview message', 'sigma' ) } onClick={ () => setDismissed( true ) }>
+						<Icon name="x" />
+					</button>
+				</>
 			) }
 		</div>
 	);

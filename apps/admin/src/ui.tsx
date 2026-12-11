@@ -193,7 +193,8 @@ export function Toast( { text, onDone }: { text: string; onDone: () => void } ) 
 }
 
 /** Plain text with `backticks` as <code>: the only markup a notice's text may carry. React escapes the rest. */
-function withCode( text: string ) {
+/** Texts mark ids and inputs with `backticks`: show them as code. */
+export function withCode( text: string ) {
 	return text.split( /`([^`]+)`/ ).map( ( part, i ) => ( i % 2 ? <code key={ i }>{ part }</code> : part ) );
 }
 
@@ -207,7 +208,22 @@ export function AppNotices() {
 	// The build notice is printed by PHP in the page frame (it must show even when this app is old or missing);
 	// when it is there, it is not drawn twice.
 	const [ list, setList ] = useState< AppNotice[] >( () => ( window.SigmaAdmin?.notices ?? [] ).filter( ( n ) => ! ( n.id === 'build-stale' && document.getElementById( 'sigma-build-notice' ) ) ) );
+	const [ hash, setHash ] = useState( () => window.location.hash );
+	useEffect( () => {
+		const on = () => setHash( window.location.hash );
+		window.addEventListener( 'hashchange', on );
+		return () => window.removeEventListener( 'hashchange', on );
+	}, [] );
 	if ( ! list.length ) return null;
+	// An action that opens the screen and tab already open (e.g. "Open API Providers" on that tab) isn't shown.
+	const here = ( url: string ) => {
+		try {
+			const u = new URL( url, window.location.href );
+			return u.hash !== '' && u.hash === hash && u.pathname === window.location.pathname && u.searchParams.get( 'page' ) === new URLSearchParams( window.location.search ).get( 'page' );
+		} catch {
+			return false;
+		}
+	};
 	const dismiss = ( id: string ) => {
 		setList( ( l ) => l.filter( ( n ) => n.id !== id ) );
 		if ( window.SigmaAdmin?.notices ) window.SigmaAdmin.notices = window.SigmaAdmin.notices.filter( ( n ) => n.id !== id ); // gone on other screens of this page too
@@ -223,7 +239,7 @@ export function AppNotices() {
 							{ withCode( n.text ) }
 						</span>
 						<span className="app-notice__actions">
-							{ n.action && (
+							{ n.action && ! here( n.action.url ) && (
 								<a className="button button--small" href={ n.action.url }>
 									{ n.action.label }
 								</a>

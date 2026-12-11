@@ -137,3 +137,20 @@ test( 'phone (375 px, or the phone projects\' own screens): full width on the bo
 	await page.waitForTimeout( 100 );
 	await expectAtBottom( page, 'phone, scrolled' );
 } );
+
+test( 'the preview fails to load (widget blocked): its card sits above the bar, and Save still saves @mobile', async ( { page }, info ) => {
+	if ( ! info.project.use.isMobile ) await page.setViewportSize( { width: 390, height: 844 } );
+	await page.route( '**/build/widget/**', ( r ) => r.abort() );
+	await page.goto( '/?screen=settings#agent' );
+	const card = page.locator( '.preview-loading' );
+	await expect( card ).toContainText( 'The chat box preview couldn\'t load.' );
+	await page.locator( 'label.toggle', { has: page.getByRole( 'checkbox', { name: 'Answer with AI' } ) } ).locator( '.toggle__track' ).click();
+	await expect( bar( page ) ).toBeVisible();
+	await page.waitForTimeout( 100 );
+	const c = ( await card.boundingBox() )!;
+	const b = await box( page, '.save-bar' );
+	expect( c.y + c.height ).toBeLessThanOrEqual( b.y + 0.5 );
+	await page.getByRole( 'button', { name: 'Save changes' } ).click(); // a real click: nothing may cover it
+	await expect( page.locator( '.toast' ) ).toContainText( 'Changes saved.' );
+	await expect( bar( page ) ).toHaveCount( 0 );
+} );

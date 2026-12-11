@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { adminPage, errorText, get, post } from './api';
 import { onBrandContrast, pairContrast, PALETTE_DEFAULTS } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
 import { SetupScreen } from './SetupScreen';
+import { ProviderPicker, agentProviderOf } from './Providers';
+import { ProvidersTab } from './ProvidersTab';
 import type { IconName } from './icons';
 import type { CheckStep, Corpus, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -17,10 +19,11 @@ const AI_STATUS: Record< string, string > = {
 	ai_off: __( 'AI answers are switched off.', 'sigma' ),
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'sigma' ),
 	no_sources: __( 'Add an active knowledge base entry (Sigma → Knowledge) or choose a post type (AI agent → Knowledge).', 'sigma' ),
-	no_key: __( 'The AI provider has no API key (AI agent → Connection).', 'sigma' ),
+	no_key: __( 'The AI provider has no API key (Settings → API Providers).', 'sigma' ),
+	no_provider: __( 'Choose a provider in API Providers (AI agent → Connection).', 'sigma' ),
 };
 
-type Tab = 'chat-box' | 'agent' | 'human' | 'advanced';
+type Tab = 'chat-box' | 'agent' | 'human' | 'api-providers';
 
 /** Remy's icon (§8.8): one setting (`launcher_icon`) for the launcher, the teaser, the cards, the chat and the menu. */
 const REMY_ICONS: { id: Exclude< NonNullable< Settings[ 'launcher_icon' ] >, 'image' >; label: string }[] = [
@@ -34,10 +37,11 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 	{ id: 'chat-box', label: __( 'Chat box', 'sigma' ), icon: 'message-circle' },
 	{ id: 'agent', label: __( 'AI agent', 'sigma' ), icon: 'sparkles-2' },
 	{ id: 'human', label: __( 'Human support', 'sigma' ), icon: 'headset' },
-	{ id: 'advanced', label: __( 'Advanced', 'sigma' ), icon: 'adjustments' },
+	// §21.10: in place of Advanced (#advanced was never public, so no forward; Agent access moved to Sigma → MCP Access).
+	{ id: 'api-providers', label: __( 'API Providers', 'sigma' ), icon: 'key' },
 ];
 
-/** #chat-box, #agent, #human, #advanced or #setup; anything else is the first tab. */
+/** #chat-box, #agent, #human, #api-providers or #setup; anything else is the first tab. */
 function hashView(): Tab | 'setup' {
 	const h = window.location.hash.replace( '#', '' );
 	return h === 'setup' || TABS.some( ( t ) => t.id === h ) ? ( h as Tab | 'setup' ) : 'chat-box';
@@ -52,6 +56,11 @@ export function SettingsScreen() {
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
 	const [ realAi, setRealAi ] = useState( false );
+	// §21.10: unsaved edits in an API Providers row (asked about before another tab replaces it), and a counter that
+	// reloads the AI agent picker's list after a provider is saved, tested or removed.
+	const providersDirty = useRef( false );
+	const [ providersRev, setProvidersRev ] = useState( 0 );
+	const [ leaveTo, setLeaveTo ] = useState< string | null >( null );
 
 	useEffect( () => {
 		const onHash = () => {
@@ -76,7 +85,7 @@ export function SettingsScreen() {
 
 	const clearSaved = useCallback( () => setSaved( '' ), [] );
 
-	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (Advanced is last), also
+	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (API Providers is last), also
 	// when the window narrows (a phone turned, a window resized).
 	useEffect( () => {
 		const show = () => {
@@ -123,13 +132,15 @@ export function SettingsScreen() {
 		return (
 			<Shell topbar={ false }>
 				<LivePreview s={ s } data={ data } visible={ false } />
-				<SetupScreen data={ data } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
+				<SetupScreen data={ data } setData={ setData } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
 			</Shell>
 		);
 	}
 
 	const tab = view;
-	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi };
+	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi, providersRev };
+	// The API Providers tab saves each provider on its own: no Settings save bar there (§21.10).
+	const ownSave = tab === 'api-providers';
 	const live = ! data.killed && ! data.settings.admins_only;
 
 	return (
@@ -149,7 +160,19 @@ export function SettingsScreen() {
 							</div>
 							<nav className="tabs tabs--card tabs--nav tabs--sticky" aria-label={ __( 'Settings sections', 'sigma' ) }>
 								{ TABS.map( ( t ) => (
-									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'page' : undefined }>
+									<a
+										key={ t.id }
+										className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` }
+										href={ `#${ t.id }` }
+										aria-current={ t.id === tab ? 'page' : undefined }
+										onClick={ ( e ) => {
+											// Leaving API Providers with an unsaved row: ask first (Flareo's prompt).
+											if ( tab === 'api-providers' && t.id !== tab && providersDirty.current ) {
+												e.preventDefault();
+												setLeaveTo( t.id );
+											}
+										} }
+									>
 										<Icon name={ t.icon } />
 										{ t.label }
 									</a>
@@ -164,8 +187,8 @@ export function SettingsScreen() {
 								{ tab === 'chat-box' && <ChatBoxTab { ...props } /> }
 								{ tab === 'agent' && <AgentTab { ...props } /> }
 								{ tab === 'human' && <HumanTab { ...props } /> }
-								{ tab === 'advanced' && <AdvancedTab { ...props } /> }
-								{ tab !== 'advanced' && <Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice> }
+								{ tab === 'api-providers' && <ProvidersTab setToast={ setSaved } dirty={ providersDirty } onChanged={ () => setProvidersRev( ( n ) => n + 1 ) } /> }
+								{ ! ownSave && <Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice> }
 							</div>
 						</section>
 					</div>
@@ -175,7 +198,33 @@ export function SettingsScreen() {
 					</aside>
 				</div>
 			</div>
-			{ dirty && (
+			{ leaveTo && (
+				<Modal
+					title={ __( 'Discard changes?', 'sigma' ) }
+					onClose={ () => setLeaveTo( null ) }
+					footer={
+						<>
+							<button type="button" className="button" data-autofocus onClick={ () => setLeaveTo( null ) }>
+								{ __( 'Keep editing', 'sigma' ) }
+							</button>
+							<button
+								type="button"
+								className="button button--danger"
+								onClick={ () => {
+									providersDirty.current = false;
+									window.location.hash = `#${ leaveTo }`;
+									setLeaveTo( null );
+								} }
+							>
+								{ __( 'Discard', 'sigma' ) }
+							</button>
+						</>
+					}
+				>
+					<p>{ __( 'Your changes to this provider aren\'t saved.', 'sigma' ) }</p>
+				</Modal>
+			) }
+			{ dirty && ! ownSave && (
 				<div className="save-bar" ref={ measureSaveBar }>
 					<div className="save-bar__actions">
 						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
@@ -191,7 +240,7 @@ export function SettingsScreen() {
 					</span>
 				</div>
 			) }
-			{ saved && ! dirty && <Toast text={ saved } onDone={ clearSaved } /> }
+			{ saved && ( ! dirty || ownSave ) && <Toast text={ saved } onDone={ clearSaved } /> }
 		</Shell>
 	);
 }
@@ -228,6 +277,7 @@ interface TabProps {
 	setSaved: ( t: string ) => void;
 	realAi: boolean;
 	setRealAi: ( on: boolean ) => void;
+	providersRev: number;
 }
 
 /* ------------------------------------------------------------------ Chat box */
@@ -463,11 +513,7 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 
 /* ---------------------------------------------------------------- AI agent */
 
-function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setSaved, realAi, setRealAi }: TabProps ) {
-	const provider = s.provider;
-	const keyField = provider === 'openai' ? 'openai_key' : 'anthropic_key';
-	const keyStatus = provider === 'openai' ? data.settings.openai_key : data.settings.anthropic_key;
-	const keyConstant = provider === 'openai' ? 'SIGMA_OPENAI_KEY' : 'SIGMA_ANTHROPIC_KEY';
+function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setSaved, realAi, setRealAi, providersRev }: TabProps ) {
 
 	const rebuild = async () => {
 		setBusy( true );
@@ -515,37 +561,9 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 
 			<InstructionsGroup data={ data } draft={ draft } s={ s } set={ set } realAi={ realAi } setRealAi={ setRealAi } />
 
+			{ /* §21.5: the agent only picks one of the providers set up in API Providers; keys live there. */ }
 			<Group title={ __( 'Connection', 'sigma' ) }>
-				<Row label={ __( 'Provider', 'sigma' ) } htmlFor="da-provider">
-					<select id="da-provider" className="field__select field__input--wide" value={ provider } onChange={ ( e ) => set( 'provider', e.target.value as Settings[ 'provider' ] ) }>
-						<option value="anthropic">{ __( 'Anthropic (Claude)', 'sigma' ) }</option>
-						<option value="openai">{ __( 'OpenAI', 'sigma' ) }</option>
-						{ data.settings.mock_allowed && <option value="mock">{ __( 'Test provider (no AI, local sites only)', 'sigma' ) }</option> }
-					</select>
-				</Row>
-				{ provider !== 'mock' && (
-					<>
-						<ModelRow provider={ provider } s={ s } set={ set } />
-						<Row label={ __( 'API key', 'sigma' ) } htmlFor="da-key" hint={ keyStatus.source === 'constant' ? undefined : __( 'Stored encrypted. It is never shown again or sent to the browser.', 'sigma' ) }>
-							{ keyStatus.source === 'unreadable' && <Notice kind="warning">{ __( 'The saved key can\'t be read (the site\'s security keys changed). Paste it again.', 'sigma' ) }</Notice> }
-							{ keyStatus.source === 'constant' ? (
-								<p className="setting__note">{ /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Set in wp-config.php (…%s).', 'sigma' ), keyStatus.last4 ) }</p>
-							) : (
-								<div className="setting__inline">
-									<input id="da-key" className="field__input field__input--wide" type="password" autoComplete="off" placeholder={ keyStatus.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (…%s). Type to replace.', 'sigma' ), keyStatus.last4 ) : __( 'Paste the key', 'sigma' ) } value={ ( draft[ keyField ] as string ) ?? '' } onChange={ ( e ) => set( keyField, e.target.value ) } />
-									{ keyStatus.set && (
-										<button type="button" className="button button--link" onClick={ () => set( keyField, '' ) }>
-											{ __( 'Remove saved key', 'sigma' ) }
-										</button>
-									) }
-								</div>
-							) }
-						</Row>
-					</>
-				) }
-				<Row label={ __( 'Streaming', 'sigma' ) } hint={ __( 'Shows whether answers can appear word by word on this server.', 'sigma' ) }>
-					<StreamTest />
-				</Row>
+				<ProviderPicker data={ data } rev={ providersRev } s={ s } set={ set } streamTest={ <StreamTest /> } />
 			</Group>
 
 			<Group title={ __( 'Knowledge', 'sigma' ) }>
@@ -612,39 +630,7 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 				</Row>
 			</Group>
 
-			{ provider !== 'mock' && keyStatus.source !== 'constant' && (
-				<DevPanel>
-					<Row label={ __( 'Key in wp-config.php', 'sigma' ) } hint={ __( 'Optional. A key defined there replaces the one above.', 'sigma' ) }>
-						<CopyField value={ keyConstant } />
-					</Row>
-				</DevPanel>
-			) }
 		</Sections>
-	);
-}
-
-/**
- * Model (plan v1.17): a select of the provider's curated models (server list, newest first), each as
- * "label (id)". A stored model that isn't in the list (older or custom) stays selectable as an extra
- * option, so saving never changes it silently.
- */
-function ModelRow( { provider, s, set }: { provider: 'anthropic' | 'openai'; s: Settings; set: SetFn } ) {
-	const field = provider === 'openai' ? 'openai_model' : 'anthropic_model';
-	const list = s.models?.[ provider ] ?? [];
-	const fallback = list.find( ( m ) => m.default )?.id ?? list[ 0 ]?.id ?? '';
-	const value = s[ field ] || fallback;
-	const listed = list.some( ( m ) => m.id === value );
-	return (
-		<Row label={ __( 'Model', 'sigma' ) } htmlFor="da-model" hint={ __( 'Faster models answer sooner and cost less; the most capable ones are slower and cost more.', 'sigma' ) }>
-			<select id="da-model" className="field__select field__input--wide" value={ value } onChange={ ( e ) => set( field, e.target.value ) }>
-				{ list.map( ( m ) => (
-					<option key={ m.id } value={ m.id }>
-						{ m.default ? /* translators: 1: model name, 2: model id. */ sprintf( __( '%1$s (%2$s, default)', 'sigma' ), m.label, m.id ) : /* translators: 1: model name, 2: model id. */ sprintf( __( '%1$s (%2$s)', 'sigma' ), m.label, m.id ) }
-					</option>
-				) ) }
-				{ ! listed && value ? <option value={ value }>{ /* translators: %s: model id. */ sprintf( __( '%s (current, not in the list)', 'sigma' ), value ) }</option> : null }
-			</select>
-		</Row>
 	);
 }
 
@@ -874,51 +860,6 @@ function HumanTab( { data, s, set, setData, draft, dirty }: TabProps ) {
 				<TextRow name="human_reply_text" label={ __( 'Home card text', 'sigma' ) } max={ 40 } s={ s } set={ set } defaults={ data.settings.text_defaults } />
 				<TextRow name="continue_human_title" label={ __( '“Continue” title', 'sigma' ) } max={ 40 } s={ s } set={ set } defaults={ data.settings.text_defaults } help={ __( 'For a chat sent to the team.', 'sigma' ) } />
 				<TextRow name="privacy_text_human" label={ __( 'Privacy line', 'sigma' ) } max={ 200 } s={ s } set={ set } defaults={ data.settings.text_defaults } />
-			</Group>
-		</Sections>
-	);
-}
-
-/**
- * Settings → Advanced (§20.2, §20.6): the kill switch for Sigma's WordPress abilities, which MCP layers (the Delta
- * theme's gateway, the WordPress MCP Adapter) give to AI agents. SIGMA_ABILITIES in wp-config.php overrides it.
- */
-function AdvancedTab( { data, s, set }: TabProps ) {
-	const info = data.abilities;
-	const forced = info?.forced ?? null;
-	const on = forced ?? s.abilities_enabled !== false;
-	const count = info?.count ?? 0;
-	return (
-		<Sections>
-			<Group title={ __( 'Agent access', 'sigma' ) }>
-				<Row
-					label={ __( 'AI agents', 'sigma' ) }
-					hint={
-						forced === null
-							? undefined
-							: forced
-							? __( 'SIGMA_ABILITIES is true in wp-config.php, so agent access is on whatever this says.', 'sigma' )
-							: __( 'SIGMA_ABILITIES is false in wp-config.php, so agent access is off whatever this says.', 'sigma' )
-					}
-				>
-					<Toggle
-						label={ __( 'Let AI agents manage Sigma', 'sigma' ) }
-						hint={ __( 'Agents act as the WordPress user they sign in as, with that user’s permissions', 'sigma' ) }
-						checked={ on }
-						disabled={ forced !== null }
-						onChange={ ( v ) => set( 'abilities_enabled', v ) }
-					/>
-					{ info && (
-						<p className="setting__note">
-							{ on
-								? /* translators: %s: number of abilities. */ sprintf( _n( '%s ability is available to agents.', '%s abilities are available to agents.', count, 'sigma' ), count.toLocaleString() )
-								: /* translators: %s: number of abilities. */ sprintf( _n( 'Agents can’t use Sigma’s %s ability.', 'Agents can’t use any of Sigma’s %s abilities.', count, 'sigma' ), count.toLocaleString() ) }
-						</p>
-					) }
-				</Row>
-				<Row label={ __( 'How to connect', 'sigma' ) }>
-					<p className="setting__note">{ __( 'Connect an AI agent through the Delta theme’s MCP or the WordPress MCP Adapter plugin, signed in as a WordPress user.', 'sigma' ) }</p>
-				</Row>
 			</Group>
 		</Sections>
 	);
@@ -1384,10 +1325,10 @@ function CopyField( { value }: { value: string } ) {
 /** Setup progress, on every tab. Each step links to the tab that finishes it. */
 export function setupSteps( data: SettingsResponse ): { done: boolean; label: string; href: string }[] {
 	const st = data.settings;
-	const key = st.provider === 'openai' ? st.openai_key : st.anthropic_key;
 	const steps: { done: boolean; label: string; href: string }[] = [ { done: st.enabled && ! data.killed, label: __( 'Chat box switched on', 'sigma' ), href: '#chat-box' } ];
 	if ( st.ai_enabled ) {
-		steps.push( { done: st.provider === 'mock' || key.set, label: __( 'Add the AI provider key', 'sigma' ), href: '#agent' } );
+		// §21.5: the server accepts only a provider that is set up, so a chosen one is a working one.
+		steps.push( { done: agentProviderOf( st ) !== '', label: __( 'Choose the AI provider', 'sigma' ), href: '#agent' } );
 		steps.push( { done: st.sources.length > 0, label: __( 'Choose what the agent answers from', 'sigma' ), href: '#agent' } );
 	}
 	if ( st.human_enabled ) {

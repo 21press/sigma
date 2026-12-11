@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace TwentyOnePress\Sigma\Admin;
 
+use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Config;
 use TwentyOnePress\Sigma\Conversations\Repository;
 use TwentyOnePress\Sigma\Hooks;
@@ -34,7 +35,7 @@ final class Notices {
 	public const DISMISSED_META = 'sigma_dismissed_notices';
 
 	/** The notices this class knows. */
-	public const IDS = array( 'bot-renamed', 'build-stale', 'legacy-constants', 'mail-failing', 'handoffs-failed', 'turnstile-outage' );
+	public const IDS = array( 'bot-renamed', 'providers-moved', 'build-stale', 'legacy-constants', 'mail-failing', 'handoffs-failed', 'turnstile-outage' );
 
 	/**
 	 * Hooks.
@@ -44,18 +45,18 @@ final class Notices {
 	}
 
 	/**
-	 * Whether this request is one of Sigma's three screens (the classic notices skip them).
+	 * Whether this request is one of Sigma's screens (the classic notices skip them).
 	 */
 	public static function is_sigma_screen(): bool {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen this is; no action.
-		return in_array( $page, array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS ), true );
+		return in_array( $page, array( Admin_Page::SLUG, Admin_Page::KNOWLEDGE, Admin_Page::CONVERSATIONS, Admin_Page::MCP ), true );
 	}
 
 	/**
 	 * The notices for a Sigma screen, for the current user, without those they dismissed. Delivering the
 	 * one-time notice uses it up.
 	 *
-	 * @param string $screen settings|knowledge|conversations.
+	 * @param string $screen settings|knowledge|mcp|conversations.
 	 * @return list<array{id: string, tone: string, text: string, dismissible: bool, action?: array{label: string, url: string}}>
 	 */
 	public static function for_screen( string $screen ): array {
@@ -66,6 +67,10 @@ final class Notices {
 		$out       = array();
 		foreach ( self::collect() as $notice ) {
 			if ( isset( $dismissed[ $notice['id'] ] ) && $dismissed[ $notice['id'] ] === $notice['fingerprint'] ) {
+				continue;
+			}
+			// §21.4: the move to API Providers is told on the Settings screen only, where the old key fields were.
+			if ( 'providers-moved' === $notice['id'] && 'settings' !== $screen ) {
 				continue;
 			}
 			if ( 'bot-renamed' === $notice['id'] ) {
@@ -93,6 +98,22 @@ final class Notices {
 		$out = array();
 		if ( get_option( Plugin::NAME_NOTICE ) ) {
 			$out[] = self::notice( 'bot-renamed', 'info', __( 'Your bot is now called Sigma (it was Remy). You can change the name under AI agent → Identity.', 'sigma' ), 'once' );
+		}
+
+		// §21.4: a site upgraded from 0.2.5 (or a 0.3.0 review build) once, until each admin dismisses it. A fresh
+		// install has from = '' and never sees it.
+		$migrated = self::providers_migrated();
+		if ( null !== $migrated && '' !== $migrated['from'] ) {
+			$out[] = self::notice(
+				'providers-moved',
+				'info',
+				__( 'Your AI provider moved to Settings → API Providers. Nothing changed.', 'sigma' ),
+				(string) $migrated['at'],
+				array(
+					'label' => __( 'Open API Providers', 'sigma' ),
+					'url'   => admin_url( 'admin.php?page=' . Admin_Page::SLUG . '#api-providers' ),
+				)
+			);
 		}
 
 		$build = Build_Check::check();
@@ -169,6 +190,22 @@ final class Notices {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * The providers migration's marker (§21.4): {from, at}, or null before it ran.
+	 *
+	 * @return array{from: string, at: int}|null
+	 */
+	private static function providers_migrated(): ?array {
+		$marker = Providers::migrated();
+		if ( null === $marker ) {
+			return null;
+		}
+		return array(
+			'from' => (string) $marker['from'],
+			'at'   => (int) $marker['at'],
+		);
 	}
 
 	/**
