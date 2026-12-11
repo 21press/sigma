@@ -431,3 +431,46 @@ test.describe( 'the tab saves on its own (§21.10)', () => {
 		expect( await page.evaluate( () => performance.getEntriesByType( 'navigation' ).length ) ).toBe( 1 );
 	} );
 } );
+
+test( 'the preview fails to load on a phone: its card has a close button, and then Add provider takes a real click @mobile', async ( { page }, info ) => {
+	if ( ! info.project.use.isMobile ) await page.setViewportSize( { width: 390, height: 844 } );
+	await page.route( '**/build/widget/**', ( r ) => r.abort() );
+	await page.goto( '/?screen=settings&providers=empty#api-providers' );
+	const card = page.locator( '.preview-loading' );
+	await expect( card ).toContainText( 'The chat box preview couldn\'t load.' );
+	const add = page.locator( '.empty-state[data-empty="providers"]' ).getByRole( 'button', { name: 'Add provider' } );
+	await add.scrollIntoViewIfNeeded();
+	// Scrolled under the card, the button can't be clicked (the bug): the card is on top where they overlap.
+	const c = ( await card.boundingBox() )!;
+	const a = ( await add.boundingBox() )!;
+	await page.evaluate( ( dy ) => window.scrollBy( 0, dy ), a.y + a.height / 2 - ( c.y + c.height / 2 ) );
+	await page.waitForTimeout( 150 );
+	const covered = await page.evaluate( () => {
+		const btn = document.querySelector( '.empty-state[data-empty="providers"] button' )!.getBoundingClientRect();
+		const box = document.querySelector( '.preview-loading' )!.getBoundingClientRect();
+		const x = Math.max( btn.left, box.left ) + 4;
+		const y = Math.max( btn.top, box.top ) + 4;
+		return !! document.elementFromPoint( x, y )?.closest( '.preview-loading' );
+	} );
+	expect( covered ).toBe( true );
+	const close = card.getByRole( 'button', { name: 'Close the preview message' } );
+	await expect( close ).toBeVisible();
+	await close.click();
+	await expect( card ).toHaveCount( 0 );
+	await add.click(); // a real click: nothing may cover it now
+	await expect( page.locator( '#da-add-provider' ) ).toBeFocused();
+	// Gone for this page load, also on another tab.
+	await page.locator( '.tabs__tab', { hasText: 'AI agent' } ).click();
+	await expect( card ).toHaveCount( 0 );
+} );
+
+test( 'the failed preview card has no close button on a wide screen', async ( { page }, info ) => {
+	test.skip( !! info.project.use.isMobile, 'desktop only' );
+	await page.setViewportSize( { width: 1280, height: 800 } );
+	await page.route( '**/build/widget/**', ( r ) => r.abort() );
+	await page.goto( '/?screen=settings#agent' );
+	const card = page.locator( '.preview-loading' );
+	await expect( card ).toContainText( 'The chat box preview couldn\'t load.' );
+	await expect( card.locator( '.preview-loading__close' ) ).toHaveCount( 1 );
+	await expect( card.locator( '.preview-loading__close' ) ).toBeHidden();
+} );

@@ -261,6 +261,29 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 	box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / .12));
 }
 
+/* Close for a failed preview's card: phones only (below wp-admin's 783px), where the card covers the screen's buttons. */
+.sigma-admin.sigma-admin .preview-loading__close {
+	display: none;
+	flex: none;
+	place-items: center;
+	inline-size: 32px;
+	block-size: 32px;
+	margin: -6px -8px -6px 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--color-text-secondary);
+	cursor: pointer;
+}
+
+.sigma-admin.sigma-admin .preview-loading__close:hover { color: var(--color-text-primary); background: var(--color-bg-subtle); }
+.sigma-admin.sigma-admin .preview-loading__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+
+@media (max-width: 782px) {
+	.sigma-admin.sigma-admin .preview-loading__close { display: grid; }
+}
+
 /* Tabs (owner, 0.2.5): the current tab's indicator has square ends and lies exactly on the divider, so under it
    there is only accent colour, no grey line; hover keeps Alpha's soft fill and accent text, as before.
    The divider is a 1px inset shadow in the row's 1px bottom padding (not its border), and only the current tab

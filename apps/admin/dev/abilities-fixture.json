@@ -23,7 +23,7 @@
 				{
 					"name": "sigma/get-settings",
 					"label": "Get Sigma settings",
-					"description": "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, advanced), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from.",
+					"description": "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, mcp), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from.",
 					"readonly": true,
 					"destructive": false
 				},
