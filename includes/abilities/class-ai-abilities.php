@@ -40,18 +40,23 @@ final class Ai_Abilities {
 		return array(
 			'list-models'         => array(
 				'label'       => __( 'List AI models', 'sigma' ),
-				'description' => __( 'The AI providers and their models, with the chosen provider and model. Change them with sigma/update-settings (provider, anthropic_model, openai_model).', 'sigma' ),
+				'description' => __( 'The AI providers and their models (every provider, or the one given), with the agent\'s provider and model. `configured` says whether the agent can pick a provider; set one up with sigma/update-provider. Change the agent\'s choice with sigma/update-settings: agent_provider, and anthropic_model, openai_model, google_model or provider_models { id: model }.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::read(),
+				'input'       => array(
+					'properties' => array(
+						'provider' => $a::string( __( 'One provider id (see sigma/list-providers).', 'sigma' ), array( 'maxLength' => 20 ) ),
+					),
+				),
 				'output'      => $a::object(
 					array(
-						'provider'  => $a::string( __( 'Chosen provider.', 'sigma' ) ),
-						'model'     => $a::string( __( 'Chosen model.', 'sigma' ) ),
+						'provider'  => $a::string( __( 'The agent\'s provider.', 'sigma' ) ),
+						'model'     => $a::string( __( 'The agent\'s model.', 'sigma' ) ),
 						'providers' => $a::list_of( $a::object() ),
 					),
 					array( 'provider', 'model', 'providers' )
 				),
-				'execute'     => static fn(): array => Ai_Service::models(),
+				'execute'     => static fn( array $input ) => Ai_Service::models( (string) ( $input['provider'] ?? '' ) ),
 			),
 			'get-instructions'    => array(
 				'label'       => __( 'Get the AI instructions', 'sigma' ),
@@ -85,18 +90,19 @@ final class Ai_Abilities {
 			),
 			'test-connection'     => array(
 				'label'       => __( 'Check whether the AI can answer', 'sigma' ),
-				'description' => __( 'Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, provider_not_allowed, no_sources or no_key. For a real answer, use sigma/ask-preview.', 'sigma' ),
+				'description' => __( 'Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, no_provider, provider_not_allowed, no_sources or no_key. Names the agent\'s provider (id and label) and model. To check a key against the provider, use sigma/test-provider; for a real answer, sigma/ask-preview.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::read(),
 				'output'      => $a::object(
 					array(
-						'ready'     => $a::boolean( __( 'Whether the AI can answer now.', 'sigma' ) ),
-						'ai_status' => $a::string( __( 'Why not; empty when ready.', 'sigma' ) ),
-						'provider'  => $a::string( __( 'Provider.', 'sigma' ) ),
-						'model'     => $a::string( __( 'Model.', 'sigma' ) ),
-						'key'       => $a::secret_status_schema(),
+						'ready'          => $a::boolean( __( 'Whether the AI can answer now.', 'sigma' ) ),
+						'ai_status'      => $a::string( __( 'Why not; empty when ready.', 'sigma' ) ),
+						'provider'       => $a::string( __( 'The agent\'s provider id.', 'sigma' ) ),
+						'provider_label' => $a::string( __( 'Its name.', 'sigma' ) ),
+						'model'          => $a::string( __( 'Model.', 'sigma' ) ),
+						'key'            => $a::secret_status_schema(),
 					),
-					array( 'ready', 'ai_status', 'provider', 'model', 'key' )
+					array( 'ready', 'ai_status', 'provider', 'provider_label', 'model', 'key' )
 				),
 				'execute'     => static fn(): array => Ai_Service::status(),
 			),

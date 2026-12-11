@@ -88,6 +88,7 @@ final class Plugin {
 		( new Visitor_Controller() )->register_routes();
 		( new Admin_Controller() )->register_routes();
 		( new Rest\Knowledge_Controller() )->register_routes();
+		( new Rest\Providers_Controller() )->register_routes();
 	}
 
 	/**

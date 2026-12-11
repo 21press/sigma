@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace TwentyOnePress\Sigma\Rest;
 
+use TwentyOnePress\Sigma\Abilities\Abilities;
 use TwentyOnePress\Sigma\Plugin;
 use TwentyOnePress\Sigma\Services\Ai_Service;
 use TwentyOnePress\Sigma\Services\Conversation_Service;
@@ -87,6 +88,15 @@ final class Admin_Controller {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_conversation' ),
 				'permission_callback' => array( $this, 'can_view' ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/abilities',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_abilities' ),
+				'permission_callback' => array( $this, 'can_manage' ),
 			)
 		);
 		register_rest_route(
@@ -374,5 +384,12 @@ final class Admin_Controller {
 	 */
 	private static function wrap( $result ) {
 		return is_wp_error( $result ) ? $result : new \WP_REST_Response( $result );
+	}
+
+	/**
+	 * GET /admin/abilities (§21.10): the MCP Access page's list, also while agent access is off.
+	 */
+	public function get_abilities(): \WP_REST_Response {
+		return new \WP_REST_Response( Abilities::catalogue() );
 	}
 }

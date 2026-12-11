@@ -255,8 +255,8 @@ final class Settings_Service {
 				$out[ $field['section'] ][ $key ] = Settings::secret_status( $key );
 			}
 		}
-		if ( '' === $section || 'advanced' === $section ) {
-			$out['advanced']['abilities_enabled'] = Abilities::enabled(); // The effective value (SIGMA_ABILITIES wins).
+		if ( '' === $section || 'mcp' === $section ) {
+			$out['mcp']['abilities_enabled'] = Abilities::enabled(); // The effective value (SIGMA_ABILITIES wins).
 		}
 		return $out;
 	}
