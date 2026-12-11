@@ -81,7 +81,7 @@ Privacy: https://openai.com/policies/privacy-policy
 = Google Gemini API =
 
 Used when Google is the AI provider: the same information as above goes to https://generativelanguage.googleapis.com.
-Terms: https://ai.google.dev/gemini-api/terms
+Terms: https://aistudio.google.com/docs/terms
 Privacy: https://policies.google.com/privacy
 
 = OpenRouter =
@@ -93,20 +93,20 @@ Privacy: https://openrouter.ai/privacy
 = Mistral =
 
 Used when Mistral is the AI provider: the same information as above goes to https://api.mistral.ai.
-Terms: https://legal.mistral.ai/terms
+Terms: https://legal.mistral.ai/terms/commercial-terms-of-service
 Privacy: https://legal.mistral.ai/terms/privacy-policy
 
 = xAI =
 
-Used when xAI is the AI provider: the same information as above goes to https://api.x.ai.
+Used when xAI is the AI provider: the same information as above goes to https://api.x.ai. xAI's legal pages are now published by SpaceX Super Intelligence (x.ai/legal redirects there).
 Terms: https://spacexsi.com/legal/terms-of-service-enterprise
-Privacy: https://spacexsi.com/legal/data-processing-addendum
+Privacy: https://spacexsi.com/legal/privacy-policy
 
 = Perplexity =
 
 Used when Perplexity is the AI provider: the same information as above goes to https://api.perplexity.ai.
 Terms: https://www.perplexity.ai/hub/legal/perplexity-api-terms-of-service
-Privacy: https://www.perplexity.ai/hub/legal/privacy-policy
+Privacy: https://www.perplexity.ai/hub/legal/privacy-notice
 
 = Azure OpenAI and Custom providers =
 
