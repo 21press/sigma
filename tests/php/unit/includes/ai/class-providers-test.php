@@ -265,6 +265,18 @@ final class Providers_Test extends Unit_Test_Case {
 		$this->assertSame( array( 'removed' => false ), Providers::remove_key( 'anthropic' ), 'nothing stored: nothing to remove' );
 	}
 
+	public function test_where_a_key_goes_is_scheme_host_and_port(): void {
+		$this->assertSame( 'https://llm.example.com:443', Providers::url_origin( 'https://LLM.example.com/v1' ) );
+		$this->assertSame( Providers::url_origin( 'https://llm.example.com/v1' ), Providers::url_origin( 'https://llm.example.com:443/v2' ) );
+		$this->assertNotSame( Providers::url_origin( 'http://localhost:11434/v1' ), Providers::url_origin( 'http://localhost:1234/v1' ) );
+		$this->assertSame( '', Providers::url_origin( 'not a url' ) );
+		$this->assertSame( '169.254.169.254', Providers::unmapped( '::ffff:169.254.169.254' ) );
+		$this->assertSame( '169.254.169.254', Providers::unmapped( '::ffff:a9fe:a9fe' ) );
+		$this->assertSame( '2001:db8::1', Providers::unmapped( '2001:db8::1' ) );
+		$this->assertTrue( Providers::metadata_host( '[::ffff:169.254.169.254]' ) );
+		$this->assertFalse( Providers::metadata_host( '127.0.0.1' ) );
+	}
+
 	public function test_ids_and_kinds(): void {
 		$this->store( array(), array( 'custom-1', 'custom-3', 'bogus' ) );
 		$this->assertSame( array( 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio', 'custom-1', 'custom-3' ), Providers::ids() );

@@ -138,7 +138,7 @@ final class Provider_Abilities {
 			),
 			'test-provider'           => array(
 				'label'       => __( 'Test an API provider', 'sigma' ),
-				'description' => __( 'Send one tiny request (at most 16 output tokens, counted in usage) to check the key and the address. Returns ok, a code (ok, no_key, status_401, status_404, status_429, http_error, context_too_small…) and a message; the result shows on the API Providers tab.', 'sigma' ),
+				'description' => __( 'Send one tiny request (at most 16 output tokens, counted in usage) to check the key and the address. Returns ok, a code (ok, no_key, status_401, status_404, status_429, http_error, context_too_small…) and a message; the result shows on the API Providers tab. At most 10 calls a minute per provider (shared with sigma/refresh-provider-models and the screen).', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::write( false, false ),
 				'input'       => array(
@@ -157,11 +157,11 @@ final class Provider_Abilities {
 					),
 					array( 'ok', 'code', 'message', 'latency_ms' )
 				),
-				'execute'     => static fn( array $input ): array => Providers_Service::test( (string) $input['id'], isset( $input['model'] ) ? (string) $input['model'] : null ),
+				'execute'     => static fn( array $input ) => Providers_Service::test( (string) $input['id'], isset( $input['model'] ) ? (string) $input['model'] : null ),
 			),
 			'refresh-provider-models' => array(
 				'label'       => __( 'Load an API provider\'s models', 'sigma' ),
-				'description' => __( 'Ask the provider for its model list (one request) and keep it, so its models can be picked. Not for Azure, whose deployments are named in the Azure portal.', 'sigma' ),
+				'description' => __( 'Ask the provider for its model list (one request) and keep it, so its models can be picked. Not for Azure, whose deployments are named in the Azure portal. At most 10 calls a minute per provider, shared with sigma/test-provider.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::write( false, true ),
 				'input'       => array(
