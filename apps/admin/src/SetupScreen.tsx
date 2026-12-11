@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Draft, SetFn } from './SettingsScreen';
 import type { ProviderInfo, ProviderTest, Settings, SettingsResponse } from './types';
-import { Check, Icon, Notice, SkeletonRows, Toggle } from './ui';
+import { BrandMark, Check, Icon, Notice, SkeletonRows, Toggle } from './ui';
 import { errorText, post } from './api';
 import { ADD_HINT, ADD_LABEL, PROVIDER_LABELS, PROVIDER_ORDER, ProviderMark, agentProviderOf, isNative, labelOf, loadProviders, pickable } from './Providers';
 import { __, sprintf } from '@wordpress/i18n';
@@ -30,6 +30,11 @@ export function SetupScreen( { data, setData, s, draft, set, save, busy, error }
 	return (
 		<div className="onboarding">
 			<div className="onboarding__panel">
+				{ /* The Sigma lockup, as in the admin header, above the steps (owner, 0.3.0). */ }
+				<h1 className="plugin__brand onboarding__brand">
+					<BrandMark size={ 40 } />
+					{ __( 'Sigma', 'sigma' ) }
+				</h1>
 				<div className="stepper">
 					{ STEPS.map( ( label, i ) => (
 						<div key={ label } className={ `stepper__step${ i < step ? ' stepper__step--complete' : '' }${ i === step ? ' stepper__step--current' : '' }` } aria-current={ i === step ? 'step' : undefined }>

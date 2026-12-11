@@ -626,8 +626,12 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .save-bar__content--hidden > * { visibility: hidden; }
 /* The status region is there (empty) while the bar has buttons, so "Changes saved." is announced when it fills. */
 .sigma-admin.sigma-admin .save-bar[data-state="dirty"] .save-bar__saved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.sigma-admin.sigma-admin .save-bar[data-state="saved"] .save-bar__saved { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--space-sm); padding: inherit; }
+.sigma-admin.sigma-admin .save-bar[data-state="saved"] .save-bar__saved { position: absolute; inset: 0; display: flex; align-items: center; padding: inherit; }
 .sigma-admin.sigma-admin .save-bar__saved .icon { color: var(--color-success); }
+/* Focus after a save (DSGN, 0.3.0): the kit's ring hugs the message, not the whole bar at the window's edges. */
+.sigma-admin.sigma-admin .save-bar__saved:focus { outline: none; }
+.sigma-admin.sigma-admin .save-bar__saved-msg { display: inline-flex; align-items: center; gap: var(--space-sm); padding: 2px 6px; margin-inline-start: -6px; border-radius: var(--radius-sm); }
+.sigma-admin.sigma-admin .save-bar__saved:focus-visible .save-bar__saved-msg { outline: 2px solid var(--color-focus); }
 /* A heading with a count or chip beside it (owner, 0.3.0): one row, centred; the heading's own bottom margin would
    sit inside the row and lift its text above the chip's centre. */
 .sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) { align-items: center; }
@@ -636,3 +640,11 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .notice[data-result] .app-notice { flex-wrap: nowrap; align-items: flex-start; }
 .sigma-admin.sigma-admin .notice[data-result] .app-notice__text { flex: 1; min-width: 0; }
 .sigma-admin.sigma-admin .notice[data-result] .app-notice__dismiss { margin-block: -4px; }
+/* Owner, 0.3.0: about 8 px between a heading and its description (sidebar cards, page headers), like the sections. */
+.sigma-admin.sigma-admin .card__heading { gap: var(--space-sm); }
+.sigma-admin.sigma-admin .page-header { gap: var(--space-sm); }
+/* Setup: the Sigma lockup above the steps (owner, 0.3.0). The mark at 40 px and the name scaled with it, centred,
+   --gap-section (24 px) above the stepper; it takes the page's top room (40 → 24 px) instead of pushing the card down. */
+.sigma-admin.sigma-admin .onboarding:has(.onboarding__brand) { padding-top: var(--space-lg); }
+.sigma-admin.sigma-admin .onboarding__brand { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); font-size: var(--heading-xl); }
+.sigma-admin.sigma-admin .onboarding__brand .brand-mark { width: 40px; height: 40px; }

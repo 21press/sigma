@@ -191,3 +191,36 @@ test( 'Save changes: the bar itself says "Changes saved." with a check for about
 	// The page's spacer goes with it.
 	expect( await page.locator( '#sigma-admin > .sigma-admin' ).evaluate( ( el ) => getComputedStyle( el ).paddingBottom ) ).toBe( '0px' );
 } );
+
+test( 'focus after Save changes (owner, 0.3.0): on "Changes saved.", then back on the field used when the bar hides; never <body> @mobile', async ( { page } ) => {
+	await dirtyShort( page );
+	const field = page.getByRole( 'checkbox', { name: 'Let visitors reach the team' } );
+	await page.getByRole( 'button', { name: 'Save changes' } ).click();
+	await expect( bar( page ) ).toHaveAttribute( 'data-state', 'saved' );
+	await expect( bar( page ).getByRole( 'status' ) ).toBeFocused();
+	await expect( bar( page ) ).toHaveCount( 0, { timeout: 4000 } );
+	await expect( field ).toBeFocused();
+	expect( await page.evaluate( () => document.activeElement === document.body ) ).toBe( false );
+	// From the keyboard too: Enter on Save changes, same path.
+	await field.press( 'Space' );
+	await expect( bar( page ) ).toHaveAttribute( 'data-state', 'dirty' );
+	await page.getByRole( 'button', { name: 'Save changes' } ).focus();
+	await page.keyboard.press( 'Enter' );
+	await expect( bar( page ).getByRole( 'status' ) ).toBeFocused();
+	// The ring hugs the message, inside the bar, not around the whole bar (DSGN, 0.3.0).
+	const ring = await bar( page ).evaluate( ( el ) => {
+		const s = el.querySelector( '.save-bar__saved' )!;
+		const m = el.querySelector( '.save-bar__saved-msg' )!;
+		const o = getComputedStyle( m );
+		return { bar: el.getBoundingClientRect().toJSON(), msg: m.getBoundingClientRect().toJSON(), width: parseFloat( o.outlineWidth ), style: o.outlineStyle, offset: parseFloat( o.outlineOffset ) || 0, statusOutline: getComputedStyle( s ).outlineStyle };
+	} );
+	expect( ring.style ).toBe( 'solid' );
+	expect( ring.statusOutline ).toBe( 'none' );
+	const pad = ring.width + ring.offset;
+	expect( ring.msg.left - pad ).toBeGreaterThan( ring.bar.left );
+	expect( ring.msg.right + pad ).toBeLessThan( ring.bar.right );
+	expect( ring.msg.top - pad ).toBeGreaterThan( ring.bar.top );
+	expect( ring.msg.bottom + pad ).toBeLessThan( ring.bar.bottom );
+	await expect( bar( page ) ).toHaveCount( 0, { timeout: 4000 } );
+	await expect( field ).toBeFocused();
+} );

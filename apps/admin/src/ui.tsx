@@ -59,14 +59,7 @@ export function Shell( { children, topbar = true }: { children: ReactNode; topba
 				<header className="plugin__topbar">
 					<h1 className="plugin__brand">
 						<span className="cluster">
-							{ window.SigmaAdmin?.remyIcon?.url ? (
-								// Remy's icon (§8.8): the same one the chat box and the wp-admin menu show.
-								<img className="brand-mark brand-mark--remy" src={ window.SigmaAdmin.remyIcon.url } alt="" width={ 24 } height={ 24 } />
-							) : (
-								<svg className="brand-mark" aria-hidden="true">
-									<use href="#da-i-assistant" />
-								</svg>
-							) }
+							<BrandMark />
 							{ __( 'Sigma', 'sigma' ) }
 						</span>
 					</h1>
@@ -309,7 +302,21 @@ export function Spinner() {
 	return <span className="spinner spinner--sm" role="status" aria-label={ __( 'Loading', 'sigma' ) } />;
 }
 
-/** The maker's card in every aside (§19.3 item 6): neutral, links to 21press and Delta. A plain card, no tint. */
+/**
+ * Sigma's mark: Remy's icon (§8.8, the same one the chat box and the wp-admin menu show), else the default mark.
+ * Decorative beside the visible name "Sigma" (alt="", aria-hidden). Size from CSS (.brand-mark, .brand--lg).
+ */
+export function BrandMark( { size = 24 }: { size?: number } ) {
+	return window.SigmaAdmin?.remyIcon?.url ? (
+		<img className="brand-mark brand-mark--remy" src={ window.SigmaAdmin.remyIcon.url } alt="" width={ size } height={ size } />
+	) : (
+		<svg className="brand-mark" aria-hidden="true">
+			<use href="#da-i-assistant" />
+		</svg>
+	);
+}
+
+/** The maker's card in every aside (§19.3 item 6): team Delta, one link to Delta (owner, 0.3.0). A plain card, no tint. */
 export function MakerCard() {
 	return (
 		<section className="card">
@@ -318,15 +325,12 @@ export function MakerCard() {
 					<Icon name="delta" size="lg" />
 				</div>
 				<div className="card__heading">
-					<h3 className="card__title">{ __( 'Made by 21press', 'sigma' ) }</h3>
-					<p className="card__description">{ __( 'Sigma is free and open source. We also make Delta, the WordPress framework for AI agents.', 'sigma' ) }</p>
+					<h3 className="card__title">{ __( 'Made by team Delta', 'sigma' ) }</h3>
+					<p className="card__description">{ __( 'Sigma is free and open source. Delta is our WordPress framework for AI agents.', 'sigma' ) }</p>
 				</div>
 			</div>
 			<div className="card__footer cluster">
-				<a className="button button--primary" href="https://21press.com" target="_blank" rel="noopener noreferrer">
-					21press.com<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'sigma' ) }</span>
-				</a>
-				<a className="button" href="https://deltatheme.com" target="_blank" rel="noopener noreferrer">
+				<a className="button button--primary" href="https://deltatheme.com" target="_blank" rel="noopener noreferrer">
 					{ __( 'About Delta', 'sigma' ) }<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'sigma' ) }</span>
 				</a>
 			</div>
