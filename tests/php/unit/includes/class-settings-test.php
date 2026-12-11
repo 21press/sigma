@@ -65,7 +65,7 @@ final class Settings_Test extends Unit_Test_Case {
 
 	public function test_the_model_lists_are_curated_with_one_default_each(): void {
 		$models = Settings::models();
-		$this->assertSame( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5' ), array_column( $models['anthropic'], 'id' ) );
+		$this->assertSame( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2' ), array_column( $models['anthropic'], 'id' ) );
 		$this->assertSame( array( 'gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.2-astra' ), array_column( $models['openai'], 'id' ) );
 		foreach ( array( 'anthropic', 'openai' ) as $provider ) {
 			$defaults = array_values( array_filter( $models[ $provider ], static fn( array $m ): bool => $m['default'] ) );
@@ -227,18 +227,52 @@ final class Settings_Test extends Unit_Test_Case {
 		$this->assertInstanceOf( \WP_Error::class, $this->sanitize( array( 'context_budget' => 100001 ) ), 'Haiku bills 5× past 100k (§7.4)' );
 	}
 
-	public function test_a_key_is_stored_encrypted_with_its_last_four_characters(): void {
-		$out = $this->sanitize( array( 'anthropic_key' => 'sk-ant-test-1234567890-WXYZ' ) );
-		$this->assertIsArray( $out );
-		$this->assertStringNotContainsString( 'sk-ant', $out['anthropic_key_enc'], 'the key is not stored in clear' );
-		$this->assertSame( 'WXYZ', $out['anthropic_key_last4'] );
-		$this->assertSame( 'sk-ant-test-1234567890-WXYZ', Settings::decrypt( $out['anthropic_key_enc'] ) );
-		$this->assertArrayNotHasKey( 'anthropic_key', $out, 'the clear key field is never saved' );
+	public function test_a_key_never_touches_the_0_2_5_fields(): void {
+		// §21.3: keys go to the provider store (Settings::update() → Providers::set_key()); the 0.2.5
+		// fields keep what they held, so a downgrade still finds its key.
+		$current = array(
+			'anthropic_key_enc'   => 'old-ciphertext',
+			'anthropic_key_last4' => 'abcd',
+		) + Settings::defaults();
+		foreach ( array( 'sk-ant-test-1234567890-WXYZ', '' ) as $key ) {
+			$out = Settings::sanitize( array( 'anthropic_key' => $key ), $current );
+			$this->assertIsArray( $out );
+			$this->assertSame( 'old-ciphertext', $out['anthropic_key_enc'] );
+			$this->assertSame( 'abcd', $out['anthropic_key_last4'] );
+			$this->assertArrayNotHasKey( 'anthropic_key', $out, 'the clear key field is never saved' );
+		}
 	}
 
-	public function test_an_empty_key_removes_the_stored_one(): void {
-		$out = Settings::sanitize( array( 'anthropic_key' => '' ), array( 'anthropic_key_enc' => 'x', 'anthropic_key_last4' => 'abcd' ) + Settings::defaults() );
-		$this->assertSame( '', $out['anthropic_key_enc'] );
+	public function test_a_malformed_key_is_still_refused(): void {
+		$out = $this->sanitize( array( 'openai_key' => "has spaces\n" ) );
+		$this->assertInstanceOf( \WP_Error::class, $out );
+		$this->assertSame( 'openai_key', $out->get_error_data()['field'] );
+	}
+
+	public function test_encrypt_round_trips(): void {
+		$enc = Settings::encrypt( 'sk-ant-test-1234567890-WXYZ' );
+		$this->assertStringNotContainsString( 'sk-ant', $enc, 'the key is not stored in clear' );
+		$this->assertSame( 'sk-ant-test-1234567890-WXYZ', Settings::decrypt( $enc ) );
+	}
+
+	public function test_the_first_save_moves_the_choice_to_agent_provider(): void {
+		// §21.4: saving anything on a site the migration hasn't reached takes the 0.2.5 choice first.
+		$out = Settings::sanitize( array( 'bot_name' => 'Ada' ), array( 'provider' => 'openai' ) + Settings::defaults() );
+		$this->assertSame( 'openai', $out['agent_provider'] );
+		$this->assertSame( 1, $out['choice_rev'] );
+		$this->assertSame( 'openai', $out['provider'], 'the 0.2.5 field is kept' );
+	}
+
+	public function test_the_old_provider_field_moves_the_agent_only_when_it_changes(): void {
+		$current = array(
+			'provider'       => 'anthropic',
+			'agent_provider' => 'google',
+			'choice_rev'     => 1,
+		) + Settings::defaults();
+		$this->assertSame( 'google', Settings::sanitize( array( 'provider' => 'anthropic' ), $current )['agent_provider'], 'an echoed old value changes nothing' );
+		$moved = Settings::sanitize( array( 'provider' => 'openai' ), $current );
+		$this->assertSame( 'openai', $moved['agent_provider'] );
+		$this->assertSame( 'openai', $moved['provider'] );
 	}
 
 	public function test_a_tampered_ciphertext_decrypts_to_nothing(): void {

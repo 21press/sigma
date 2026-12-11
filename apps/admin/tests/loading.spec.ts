@@ -28,7 +28,7 @@ test( 'without the preload, a slow /admin/settings shows the skeleton frame firs
 	const skeleton = page.getByRole( 'status', { name: 'Loading settings' } );
 	await expect( skeleton ).toBeVisible();
 	await expect( page.getByRole( 'heading', { name: 'Settings' } ) ).toBeVisible(); // the frame, not a bare spinner
-	await expect( page.locator( '.tabs__tab' ) ).toHaveCount( 3 );
+	await expect( page.locator( '.tabs__tab' ) ).toHaveCount( 4 );
 	await expect( page.locator( '#da-instructions' ) ).toBeVisible( { timeout: 10000 } );
 	await expect( skeleton ).toHaveCount( 0 );
 } );

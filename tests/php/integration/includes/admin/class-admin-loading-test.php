@@ -79,7 +79,10 @@ final class Admin_Loading_Test extends Integration_Test_Case {
 	}
 
 	public function test_the_paths_match_what_the_app_asks_for(): void {
-		$this->assertSame( array( '/sigma/v1/admin/settings' ), Admin_Page::preload_paths( 'settings' ) );
+		// §21.5 / §21.10: Settings also lists the providers (the Connection card and the API Providers tab);
+		// MCP Access loads the abilities.
+		$this->assertSame( array( '/sigma/v1/admin/settings', '/sigma/v1/admin/providers' ), Admin_Page::preload_paths( 'settings' ) );
+		$this->assertSame( array( '/sigma/v1/admin/abilities' ), Admin_Page::preload_paths( 'mcp' ) );
 		$this->assertSame( array(), Admin_Page::preload_paths( 'unknown' ) );
 	}
 

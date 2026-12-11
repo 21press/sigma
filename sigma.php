@@ -3,7 +3,7 @@
  * Plugin Name:       Sigma
  * Plugin URI:        https://github.com/21press/sigma
  * Description:       A chat box for your site: AI answers drawn only from your own docs and knowledge base, with links, and a "talk to a person" path that emails your support address.
- * Version:           0.2.5
+ * Version:           0.3.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            21press
@@ -34,12 +34,13 @@ if ( defined( 'P21_SIGMA_VERSION' ) ) {
 	return;
 }
 
-define( 'P21_SIGMA_VERSION', '0.2.5' );
+define( 'P21_SIGMA_VERSION', '0.3.0' );
 define( 'P21_SIGMA_FILE', __FILE__ );
 define( 'P21_SIGMA_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/class-hooks.php';
 require_once __DIR__ . '/includes/class-config.php';
+require_once __DIR__ . '/includes/class-connectors.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-settings.php';
 require_once __DIR__ . '/includes/class-pricing.php';
@@ -63,7 +64,9 @@ require_once __DIR__ . '/includes/ai/class-holdback.php';
 require_once __DIR__ . '/includes/ai/class-stream-transport.php';
 require_once __DIR__ . '/includes/ai/class-anthropic-provider.php';
 require_once __DIR__ . '/includes/ai/class-openai-provider.php';
+require_once __DIR__ . '/includes/ai/class-google-provider.php';
 require_once __DIR__ . '/includes/ai/class-mock-provider.php';
+require_once __DIR__ . '/includes/ai/class-providers.php';
 require_once __DIR__ . '/includes/ai/class-link-filter.php';
 require_once __DIR__ . '/includes/ai/class-answerer.php';
 require_once __DIR__ . '/includes/mail/class-transport.php';
@@ -74,10 +77,29 @@ require_once __DIR__ . '/includes/team/class-avatar-status.php';
 require_once __DIR__ . '/includes/team/class-avatars.php';
 require_once __DIR__ . '/includes/team/class-profile.php';
 require_once __DIR__ . '/includes/privacy/class-privacy.php';
+require_once __DIR__ . '/includes/services/class-settings-service.php';
+require_once __DIR__ . '/includes/services/class-knowledge-service.php';
+require_once __DIR__ . '/includes/services/class-conversation-service.php';
+require_once __DIR__ . '/includes/services/class-ai-service.php';
+require_once __DIR__ . '/includes/services/class-providers-service.php';
+require_once __DIR__ . '/includes/services/class-mail-service.php';
+require_once __DIR__ . '/includes/services/class-team-service.php';
+require_once __DIR__ . '/includes/services/class-status-service.php';
+require_once __DIR__ . '/includes/abilities/class-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-overview-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-settings-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-ai-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-provider-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-knowledge-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-conversation-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-mail-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-team-abilities.php';
+require_once __DIR__ . '/includes/abilities/class-security-abilities.php';
 require_once __DIR__ . '/includes/rest/class-sse.php';
 require_once __DIR__ . '/includes/rest/class-visitor-controller.php';
 require_once __DIR__ . '/includes/rest/class-admin-controller.php';
 require_once __DIR__ . '/includes/rest/class-knowledge-controller.php';
+require_once __DIR__ . '/includes/rest/class-providers-controller.php';
 require_once __DIR__ . '/includes/admin/class-admin-page.php';
 require_once __DIR__ . '/includes/admin/class-build-check.php';
 require_once __DIR__ . '/includes/admin/class-notices.php';

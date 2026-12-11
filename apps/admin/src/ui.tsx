@@ -59,26 +59,21 @@ export function Shell( { children, topbar = true }: { children: ReactNode; topba
 				<header className="plugin__topbar">
 					<h1 className="plugin__brand">
 						<span className="cluster">
-							{ window.SigmaAdmin?.remyIcon?.url ? (
-								// Remy's icon (§8.8): the same one the chat box and the wp-admin menu show.
-								<img className="brand-mark brand-mark--remy" src={ window.SigmaAdmin.remyIcon.url } alt="" width={ 24 } height={ 24 } />
-							) : (
-								<svg className="brand-mark" aria-hidden="true">
-									<use href="#da-i-assistant" />
-								</svg>
-							) }
+							<BrandMark />
 							{ __( 'Sigma', 'sigma' ) }
 						</span>
 					</h1>
 					<div className="plugin__topbar-actions">
-						{ /* Moon in light ("switch to dark"), sun in dark ("switch to light"): shown by CSS from data-theme,
-						     so the PHP frame (Admin_Page::skeleton) and the app agree on the first paint. */ }
-						<button className="plugin__theme-toggle" type="button" aria-label={ theme === 'dark' ? __( 'Switch to light look', 'sigma' ) : __( 'Switch to dark look', 'sigma' ) } onClick={ toggle }>
-							<span className="theme-toggle__icon theme-toggle__icon--moon">
-								<Icon name="moon" />
-							</span>
-							<span className="theme-toggle__icon theme-toggle__icon--sun">
+						{ /* A sliding switch (owner, 0.3.0): sun on the left, moon on the right, the thumb under the active one.
+						     The position comes from data-theme in CSS, so the PHP frame (Admin_Page::skeleton) and the app agree
+						     on the first paint. A native button: Space and Enter toggle it. */ }
+						<button className="plugin__theme-toggle" type="button" role="switch" aria-checked={ theme === 'dark' } aria-label={ __( 'Dark look', 'sigma' ) } onClick={ toggle }>
+							<span className="theme-toggle__thumb" aria-hidden="true" />
+							<span className="theme-toggle__icon theme-toggle__icon--sun" aria-hidden="true">
 								<Icon name="sun" />
+							</span>
+							<span className="theme-toggle__icon theme-toggle__icon--moon" aria-hidden="true">
+								<Icon name="moon" />
 							</span>
 						</button>
 					</div>
@@ -176,24 +171,45 @@ export function Notice( { kind = 'info', children }: { kind?: NoticeKind; childr
 	);
 }
 
-/** Transient result of an action (BIOS toast), gone after a few seconds. */
-export function Toast( { text, onDone }: { text: string; onDone: () => void } ) {
-	useEffect( () => {
-		const t = window.setTimeout( onDone, 4000 );
-		return () => window.clearTimeout( t );
-	}, [ text, onDone ] );
+/** The result of an action: where it happened (owner, 0.3.0). */
+export type ActionResult = { kind: 'success' | 'info' | 'warning' | 'danger'; text: string } | null;
+
+/**
+ * An action's result, shown in place: under the action's buttons in its card or row, or at the top of the page for
+ * page-level actions. It stays until the next action there or until dismissed. Two live regions are always present
+ * (polite for success and info, assertive for warnings and errors), so screen readers announce it when it appears.
+ */
+export function ResultNotice( { result, onDismiss, id }: { result: ActionResult; onDismiss?: () => void; id?: string } ) {
+	const box = ( r: NonNullable< ActionResult > ) => (
+		<div className={ r.kind === 'info' ? 'notice inline' : `notice notice--${ r.kind } inline` } data-result={ r.kind }>
+			<span className="app-notice">
+				<span className="app-notice__text">{ r.text }</span>
+				{ onDismiss && (
+					<span className="app-notice__actions">
+						<button type="button" className="app-notice__dismiss" aria-label={ __( 'Dismiss', 'sigma' ) } onClick={ onDismiss }>
+							<Icon name="x" />
+						</button>
+					</span>
+				) }
+			</span>
+		</div>
+	);
+	const loud = !! result && ( result.kind === 'danger' || result.kind === 'warning' );
 	return (
-		<div className="toast toast--success" role="status">
-			<span className="toast__message">{ text }</span>
-			<button className="toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'sigma' ) } onClick={ onDone }>
-				<Icon name="x" />
-			</button>
+		<div className="result" id={ id }>
+			<div className="result__slot" role="status" aria-live="polite">
+				{ result && ! loud && box( result ) }
+			</div>
+			<div className="result__slot" aria-live="assertive">
+				{ result && loud && box( result ) }
+			</div>
 		</div>
 	);
 }
 
 /** Plain text with `backticks` as <code>: the only markup a notice's text may carry. React escapes the rest. */
-function withCode( text: string ) {
+/** Texts mark ids and inputs with `backticks`: show them as code. */
+export function withCode( text: string ) {
 	return text.split( /`([^`]+)`/ ).map( ( part, i ) => ( i % 2 ? <code key={ i }>{ part }</code> : part ) );
 }
 
@@ -207,7 +223,22 @@ export function AppNotices() {
 	// The build notice is printed by PHP in the page frame (it must show even when this app is old or missing);
 	// when it is there, it is not drawn twice.
 	const [ list, setList ] = useState< AppNotice[] >( () => ( window.SigmaAdmin?.notices ?? [] ).filter( ( n ) => ! ( n.id === 'build-stale' && document.getElementById( 'sigma-build-notice' ) ) ) );
+	const [ hash, setHash ] = useState( () => window.location.hash );
+	useEffect( () => {
+		const on = () => setHash( window.location.hash );
+		window.addEventListener( 'hashchange', on );
+		return () => window.removeEventListener( 'hashchange', on );
+	}, [] );
 	if ( ! list.length ) return null;
+	// An action that opens the screen and tab already open (e.g. "Open API Providers" on that tab) isn't shown.
+	const here = ( url: string ) => {
+		try {
+			const u = new URL( url, window.location.href );
+			return u.hash !== '' && u.hash === hash && u.pathname === window.location.pathname && u.searchParams.get( 'page' ) === new URLSearchParams( window.location.search ).get( 'page' );
+		} catch {
+			return false;
+		}
+	};
 	const dismiss = ( id: string ) => {
 		setList( ( l ) => l.filter( ( n ) => n.id !== id ) );
 		if ( window.SigmaAdmin?.notices ) window.SigmaAdmin.notices = window.SigmaAdmin.notices.filter( ( n ) => n.id !== id ); // gone on other screens of this page too
@@ -223,7 +254,7 @@ export function AppNotices() {
 							{ withCode( n.text ) }
 						</span>
 						<span className="app-notice__actions">
-							{ n.action && (
+							{ n.action && ! here( n.action.url ) && (
 								<a className="button button--small" href={ n.action.url }>
 									{ n.action.label }
 								</a>
@@ -271,7 +302,31 @@ export function Spinner() {
 	return <span className="spinner spinner--sm" role="status" aria-label={ __( 'Loading', 'sigma' ) } />;
 }
 
-/** The maker's card in every aside (§19.3 item 6): neutral, links to 21press and Delta. A plain card, no tint. */
+/**
+ * Sigma's mark: Remy's icon (§8.8, the same one the chat box and the wp-admin menu show), else the default mark.
+ * Decorative beside the visible name "Sigma" (alt="", aria-hidden). Size from CSS (.brand-mark, .brand--lg).
+ */
+export function BrandMark( { size = 24 }: { size?: number } ) {
+	const icon = window.SigmaAdmin?.remyIcon;
+	if ( icon?.url && icon.url_dark ) {
+		// A built-in: the light and the dark look's disc (owner, 0.3.0); CSS shows one by data-theme.
+		return (
+			<>
+				<img className="brand-mark brand-mark--remy brand-mark--light" src={ icon.url } alt="" width={ size } height={ size } />
+				<img className="brand-mark brand-mark--remy brand-mark--dark" src={ icon.url_dark } alt="" width={ size } height={ size } />
+			</>
+		);
+	}
+	return icon?.url ? (
+		<img className="brand-mark brand-mark--remy" src={ icon.url } alt="" width={ size } height={ size } />
+	) : (
+		<svg className="brand-mark" aria-hidden="true">
+			<use href="#da-i-assistant" />
+		</svg>
+	);
+}
+
+/** The maker's card in every aside (§19.3 item 6): team Delta, one link to Delta (owner, 0.3.0). A plain card, no tint. */
 export function MakerCard() {
 	return (
 		<section className="card">
@@ -280,15 +335,12 @@ export function MakerCard() {
 					<Icon name="delta" size="lg" />
 				</div>
 				<div className="card__heading">
-					<h3 className="card__title">{ __( 'Made by 21press', 'sigma' ) }</h3>
-					<p className="card__description">{ __( 'Sigma is free and open source. We also make Delta, the WordPress framework for AI agents.', 'sigma' ) }</p>
+					<h3 className="card__title">{ __( 'Made by team Delta', 'sigma' ) }</h3>
+					<p className="card__description">{ __( 'Sigma is free and open source. Delta is our WordPress framework for AI agents.', 'sigma' ) }</p>
 				</div>
 			</div>
 			<div className="card__footer cluster">
-				<a className="button button--primary" href="https://21press.com" target="_blank" rel="noopener noreferrer">
-					21press.com<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'sigma' ) }</span>
-				</a>
-				<a className="button" href="https://deltatheme.com" target="_blank" rel="noopener noreferrer">
+				<a className="button button--primary" href="https://deltatheme.com" target="_blank" rel="noopener noreferrer">
 					{ __( 'About Delta', 'sigma' ) }<span className="screen-reader-text">{ ' ' }{ __( '(opens in a new tab)', 'sigma' ) }</span>
 				</a>
 			</div>

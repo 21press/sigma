@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { adminPage, errorText, get, post } from './api';
 import { onBrandContrast, pairContrast, PALETTE_DEFAULTS } from './contrast';
 import { LivePreview, pickedThumbs } from './Preview';
 import { SetupScreen } from './SetupScreen';
+import { ProviderPicker, agentProviderOf } from './Providers';
+import { ProvidersTab } from './ProvidersTab';
 import type { IconName } from './icons';
 import type { CheckStep, Corpus, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Modal, Notice, ResultNotice, Row, Sections, Shell, SkeletonRows, Spinner, Toggle, type ActionResult } from './ui';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -17,10 +19,11 @@ const AI_STATUS: Record< string, string > = {
 	ai_off: __( 'AI answers are switched off.', 'sigma' ),
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'sigma' ),
 	no_sources: __( 'Add an active knowledge base entry (Sigma → Knowledge) or choose a post type (AI agent → Knowledge).', 'sigma' ),
-	no_key: __( 'The AI provider has no API key (AI agent → Connection).', 'sigma' ),
+	no_key: __( 'The AI provider has no API key (Settings → API Providers).', 'sigma' ),
+	no_provider: __( 'Choose a provider in API Providers (AI agent → Connection).', 'sigma' ),
 };
 
-type Tab = 'chat-box' | 'agent' | 'human';
+type Tab = 'chat-box' | 'agent' | 'human' | 'api-providers';
 
 /** Remy's icon (§8.8): one setting (`launcher_icon`) for the launcher, the teaser, the cards, the chat and the menu. */
 const REMY_ICONS: { id: Exclude< NonNullable< Settings[ 'launcher_icon' ] >, 'image' >; label: string }[] = [
@@ -34,9 +37,11 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 	{ id: 'chat-box', label: __( 'Chat box', 'sigma' ), icon: 'message-circle' },
 	{ id: 'agent', label: __( 'AI agent', 'sigma' ), icon: 'sparkles-2' },
 	{ id: 'human', label: __( 'Human support', 'sigma' ), icon: 'headset' },
+	// §21.10: in place of Advanced (#advanced was never public, so no forward; Agent access moved to Sigma → MCP Access).
+	{ id: 'api-providers', label: __( 'API Providers', 'sigma' ), icon: 'key' },
 ];
 
-/** #chat-box, #agent, #human or #setup; anything else is the first tab. */
+/** #chat-box, #agent, #human, #api-providers or #setup; anything else is the first tab. */
 function hashView(): Tab | 'setup' {
 	const h = window.location.hash.replace( '#', '' );
 	return h === 'setup' || TABS.some( ( t ) => t.id === h ) ? ( h as Tab | 'setup' ) : 'chat-box';
@@ -46,11 +51,42 @@ export function SettingsScreen() {
 	const [ data, setData ] = useState< SettingsResponse | null >( null );
 	const [ draft, setDraft ] = useState< Draft >( {} );
 	const [ error, setError ] = useState( '' );
-	const [ saved, setSaved ] = useState( '' );
+	// "Save changes" done: the save bar says so for about 3 s, then hides (owner, 0.3.0: no separate notice).
+	const [ saved, setSaved ] = useState( false );
+	useEffect( () => {
+		if ( ! saved ) return;
+		const t = window.setTimeout( () => setSaved( false ), 3000 );
+		return () => window.clearTimeout( t );
+	}, [ saved ] );
+	// Focus after "Save changes" (owner, 0.3.0): to the bar's "Changes saved." status, then, when the bar hides,
+	// back to the last field used on the tab (focused or changed: Safari doesn't focus a clicked checkbox), else the
+	// current tab; never left on <body>.
+	const savedStatus = useRef< HTMLSpanElement >( null );
+	const lastField = useRef< HTMLElement | null >( null );
+	const focusAfterSave = useRef( false );
+	const savedByKeyboard = useRef( false );
+	useEffect( () => {
+		if ( ! focusAfterSave.current ) return;
+		if ( saved ) {
+			// Firefox doesn't count focus moved by script as :focus-visible; say so when the save came from the keyboard.
+			savedStatus.current?.focus( { focusVisible: savedByKeyboard.current } as FocusOptions );
+			return;
+		}
+		focusAfterSave.current = false;
+		const now = document.activeElement;
+		if ( now && now !== document.body && now !== savedStatus.current ) return; // the user went somewhere: leave it
+		const back = lastField.current?.isConnected ? lastField.current : document.querySelector< HTMLElement >( '.sigma-admin .tabs__tab--current' );
+		back?.focus();
+	}, [ saved ] );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
 	const [ realAi, setRealAi ] = useState( false );
+	// §21.10: unsaved edits in an API Providers row (asked about before another tab replaces it), and a counter that
+	// reloads the AI agent picker's list after a provider is saved, tested or removed.
+	const providersDirty = useRef( false );
+	const [ providersRev, setProvidersRev ] = useState( 0 );
+	const [ leaveTo, setLeaveTo ] = useState< string | null >( null );
 
 	useEffect( () => {
 		const onHash = () => {
@@ -73,7 +109,22 @@ export function SettingsScreen() {
 		setAttempt( ( n ) => n + 1 );
 	};
 
-	const clearSaved = useCallback( () => setSaved( '' ), [] );
+
+	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (API Providers is last), also
+	// when the window narrows (a phone turned, a window resized).
+	useEffect( () => {
+		const show = () => {
+			const nav = document.querySelector< HTMLElement >( '.tabs--nav' );
+			const cur = nav?.querySelector< HTMLElement >( '.tabs__tab--current' );
+			if ( ! nav || ! cur ) return;
+			const n = nav.getBoundingClientRect();
+			const c = cur.getBoundingClientRect();
+			if ( c.left < n.left || c.right > n.right ) nav.scrollLeft += c.left - n.left - ( n.width - c.width ) / 2;
+		};
+		show();
+		window.addEventListener( 'resize', show );
+		return () => window.removeEventListener( 'resize', show );
+	}, [ view, data ] );
 
 	if ( ! data ) {
 		return <SettingsLoading error={ error } onRetry={ retry } />;
@@ -92,9 +143,10 @@ export function SettingsScreen() {
 			const next = await post< SettingsResponse >( '/admin/settings', changes );
 			setData( next );
 			setDraft( {} );
-			setSaved( __( 'Changes saved.', 'sigma' ) );
+			setSaved( true );
 			return true;
 		} catch ( e ) {
+			focusAfterSave.current = false; // a failed save leaves focus on Save changes
 			setError( errorText( e ) );
 			return false;
 		} finally {
@@ -106,13 +158,15 @@ export function SettingsScreen() {
 		return (
 			<Shell topbar={ false }>
 				<LivePreview s={ s } data={ data } visible={ false } />
-				<SetupScreen data={ data } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
+				<SetupScreen data={ data } setData={ setData } s={ s } draft={ draft } set={ set } save={ save } busy={ busy } error={ error } />
 			</Shell>
 		);
 	}
 
 	const tab = view;
-	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi };
+	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, realAi, setRealAi, providersRev };
+	// The API Providers tab saves each provider on its own: no Settings save bar there (§21.10).
+	const ownSave = tab === 'api-providers';
 	const live = ! data.killed && ! data.settings.admins_only;
 
 	return (
@@ -132,13 +186,25 @@ export function SettingsScreen() {
 							</div>
 							<nav className="tabs tabs--card tabs--nav tabs--sticky" aria-label={ __( 'Settings sections', 'sigma' ) }>
 								{ TABS.map( ( t ) => (
-									<a key={ t.id } className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` } href={ `#${ t.id }` } aria-current={ t.id === tab ? 'page' : undefined }>
+									<a
+										key={ t.id }
+										className={ `tabs__tab${ t.id === tab ? ' tabs__tab--current' : '' }` }
+										href={ `#${ t.id }` }
+										aria-current={ t.id === tab ? 'page' : undefined }
+										onClick={ ( e ) => {
+											// Leaving API Providers with an unsaved row: ask first (Flareo's prompt).
+											if ( tab === 'api-providers' && t.id !== tab && providersDirty.current ) {
+												e.preventDefault();
+												setLeaveTo( t.id );
+											}
+										} }
+									>
 										<Icon name={ t.icon } />
 										{ t.label }
 									</a>
 								) ) }
 							</nav>
-							<div className="card__body card__body--sections">
+							<div className="card__body card__body--sections" onFocusCapture={ ( e ) => { lastField.current = e.target as HTMLElement; } } onChangeCapture={ ( e ) => { lastField.current = e.target as HTMLElement; } }>
 								{ tab === 'chat-box' && (
 									<Notice kind={ data.killed ? 'warning' : 'info' }>
 										<strong>{ data.killed ? __( 'The chat box is off.', 'sigma' ) : live ? __( 'The chat box is live for every visitor.', 'sigma' ) : __( 'The chat box shows to administrators only.', 'sigma' ) }</strong> { /* translators: %s: AI status sentence. */ sprintf( __( 'AI: %s', 'sigma' ), AI_STATUS[ data.ai_status ] ?? data.ai_status ) }
@@ -147,7 +213,8 @@ export function SettingsScreen() {
 								{ tab === 'chat-box' && <ChatBoxTab { ...props } /> }
 								{ tab === 'agent' && <AgentTab { ...props } /> }
 								{ tab === 'human' && <HumanTab { ...props } /> }
-								<Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice>
+								{ tab === 'api-providers' && <ProvidersTab dirty={ providersDirty } onChanged={ () => setProvidersRev( ( n ) => n + 1 ) } /> }
+								{ ! ownSave && <Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice> }
 							</div>
 						</section>
 					</div>
@@ -157,25 +224,81 @@ export function SettingsScreen() {
 					</aside>
 				</div>
 			</div>
-			{ dirty && (
-				<div className="save-bar">
-					<span className="save-bar__message">
-						<Icon name="alert-circle" />
-						{ __( 'Unsaved changes', 'sigma' ) }
+			{ leaveTo && (
+				<Modal
+					title={ __( 'Discard changes?', 'sigma' ) }
+					onClose={ () => setLeaveTo( null ) }
+					footer={
+						<>
+							<button type="button" className="button" data-autofocus onClick={ () => setLeaveTo( null ) }>
+								{ __( 'Keep editing', 'sigma' ) }
+							</button>
+							<button
+								type="button"
+								className="button button--danger"
+								onClick={ () => {
+									providersDirty.current = false;
+									window.location.hash = `#${ leaveTo }`;
+									setLeaveTo( null );
+								} }
+							>
+								{ __( 'Discard', 'sigma' ) }
+							</button>
+						</>
+					}
+				>
+					<p>{ __( 'Your changes to this provider aren\'t saved.', 'sigma' ) }</p>
+				</Modal>
+			) }
+			{ ! ownSave && ( dirty || saved ) && (
+				<div className="save-bar" ref={ measureSaveBar } data-state={ dirty ? 'dirty' : 'saved' }>
+					{ /* Always in the bar, empty until a save, so screen readers announce it when it fills (WPD, 0.3.0). */ }
+					<span className="save-bar__saved" role="status" tabIndex={ -1 } ref={ savedStatus }>
+						{ ! dirty && (
+							<span className="save-bar__saved-msg">
+								<Icon name="check" />
+								{ __( 'Changes saved.', 'sigma' ) }
+							</span>
+						) }
 					</span>
-					<div className="save-bar__actions">
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'sigma' ) }
-						</button>
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
-						</button>
+					{ /* After a save the usual content stays, hidden, so the bar keeps its height at every width (DSGN, 0.3.0). */ }
+					<div className={ dirty ? 'save-bar__content' : 'save-bar__content save-bar__content--hidden' }>
+						<div className="save-bar__actions">
+							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ ( e ) => { focusAfterSave.current = true; savedByKeyboard.current = e.detail === 0; void save(); } }>
+								{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
+							</button>
+							<button className="button" type="button" disabled={ busy || ! dirty } onClick={ () => setDraft( {} ) }>
+								{ __( 'Discard', 'sigma' ) }
+							</button>
+						</div>
+						<span className="save-bar__message">
+							<Icon name="alert-circle" />
+							{ __( 'Unsaved changes', 'sigma' ) }
+						</span>
 					</div>
 				</div>
 			) }
-			{ saved && ! dirty && <Toast text={ saved } onDone={ clearSaved } /> }
 		</Shell>
 	);
+}
+
+/**
+ * The save bar is fixed to the window (§21.11): while it shows, `.sigma-admin` gets its height as
+ * `--save-bar-height` (styles.css pads the page by it), kept in step when it wraps on a narrow window.
+ */
+let saveBarObserver: ResizeObserver | null = null;
+function measureSaveBar( bar: HTMLDivElement | null ): void {
+	saveBarObserver?.disconnect();
+	saveBarObserver = null;
+	const app = document.querySelector< HTMLElement >( '.sigma-admin' );
+	if ( ! bar ) {
+		app?.style.removeProperty( '--save-bar-height' );
+		return;
+	}
+	const apply = () => app?.style.setProperty( '--save-bar-height', `${ Math.ceil( bar.getBoundingClientRect().height ) }px` );
+	apply();
+	saveBarObserver = new ResizeObserver( apply );
+	saveBarObserver.observe( bar );
 }
 
 interface TabProps {
@@ -188,23 +311,25 @@ interface TabProps {
 	busy: boolean;
 	setBusy: ( b: boolean ) => void;
 	setError: ( e: string ) => void;
-	setSaved: ( t: string ) => void;
 	realAi: boolean;
 	setRealAi: ( on: boolean ) => void;
+	providersRev: number;
 }
 
 /* ------------------------------------------------------------------ Chat box */
 
-function ChatBoxTab( { data, s, set, setData, busy, setBusy, setError, setSaved }: TabProps ) {
+function ChatBoxTab( { data, s, set, setData, busy, setBusy }: TabProps ) {
+	const [ rangesResult, setRangesResult ] = useState< ActionResult >( null );
 
 	const refreshRanges = async () => {
+		setRangesResult( null );
 		setBusy( true );
 		try {
 			const cloudflare = await post< SettingsResponse[ 'cloudflare' ] >( '/admin/cloudflare-ranges/refresh' );
 			setData( { ...data, cloudflare } );
-			setSaved( /* translators: %s: number of IP ranges. */ sprintf( _n( 'Cloudflare ranges refreshed: %s range.', 'Cloudflare ranges refreshed: %s ranges.', cloudflare.count, 'sigma' ), cloudflare.count.toLocaleString() ) );
+			setRangesResult( { kind: 'success', text: /* translators: %s: number of IP ranges. */ sprintf( _n( 'Cloudflare ranges refreshed: %s range.', 'Cloudflare ranges refreshed: %s ranges.', cloudflare.count, 'sigma' ), cloudflare.count.toLocaleString() ) } );
 		} catch ( e ) {
-			setError( errorText( e ) );
+			setRangesResult( { kind: 'danger', text: errorText( e ) } );
 		} finally {
 			setBusy( false );
 		}
@@ -312,6 +437,7 @@ function ChatBoxTab( { data, s, set, setData, busy, setBusy, setError, setSaved 
 							</button>
 						</div>
 					) }
+					<ResultNotice result={ rangesResult } onDismiss={ () => setRangesResult( null ) } />
 				</Row>
 			</DevPanel>
 		</Sections>
@@ -426,20 +552,18 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 
 /* ---------------------------------------------------------------- AI agent */
 
-function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setSaved, realAi, setRealAi }: TabProps ) {
-	const provider = s.provider;
-	const keyField = provider === 'openai' ? 'openai_key' : 'anthropic_key';
-	const keyStatus = provider === 'openai' ? data.settings.openai_key : data.settings.anthropic_key;
-	const keyConstant = provider === 'openai' ? 'SIGMA_OPENAI_KEY' : 'SIGMA_ANTHROPIC_KEY';
+function AgentTab( { data, s, set, setData, draft, busy, setBusy, realAi, setRealAi, providersRev }: TabProps ) {
+	const [ rebuildResult, setRebuildResult ] = useState< ActionResult >( null );
 
 	const rebuild = async () => {
+		setRebuildResult( null );
 		setBusy( true );
 		try {
 			const corpus = await post< Corpus >( '/admin/corpus/rebuild' );
 			setData( { ...data, corpus: { ...corpus, rebuild_pending: true } } );
-			setSaved( 'Rebuild started. It runs in the background as a logged-out visitor; reload in a minute to see the new index.' );
+			setRebuildResult( { kind: 'success', text: __( 'Rebuild started. It runs in the background as a logged-out visitor; reload in a minute to see the new index.', 'sigma' ) } );
 		} catch ( e ) {
-			setError( errorText( e ) );
+			setRebuildResult( { kind: 'danger', text: errorText( e ) } );
 		} finally {
 			setBusy( false );
 		}
@@ -478,37 +602,9 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 
 			<InstructionsGroup data={ data } draft={ draft } s={ s } set={ set } realAi={ realAi } setRealAi={ setRealAi } />
 
+			{ /* §21.5: the agent only picks one of the providers set up in API Providers; keys live there. */ }
 			<Group title={ __( 'Connection', 'sigma' ) }>
-				<Row label={ __( 'Provider', 'sigma' ) } htmlFor="da-provider">
-					<select id="da-provider" className="field__select field__input--wide" value={ provider } onChange={ ( e ) => set( 'provider', e.target.value as Settings[ 'provider' ] ) }>
-						<option value="anthropic">{ __( 'Anthropic (Claude)', 'sigma' ) }</option>
-						<option value="openai">{ __( 'OpenAI', 'sigma' ) }</option>
-						{ data.settings.mock_allowed && <option value="mock">{ __( 'Test provider (no AI, local sites only)', 'sigma' ) }</option> }
-					</select>
-				</Row>
-				{ provider !== 'mock' && (
-					<>
-						<ModelRow provider={ provider } s={ s } set={ set } />
-						<Row label={ __( 'API key', 'sigma' ) } htmlFor="da-key" hint={ keyStatus.source === 'constant' ? undefined : __( 'Stored encrypted. It is never shown again or sent to the browser.', 'sigma' ) }>
-							{ keyStatus.source === 'unreadable' && <Notice kind="warning">{ __( 'The saved key can\'t be read (the site\'s security keys changed). Paste it again.', 'sigma' ) }</Notice> }
-							{ keyStatus.source === 'constant' ? (
-								<p className="setting__note">{ /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Set in wp-config.php (…%s).', 'sigma' ), keyStatus.last4 ) }</p>
-							) : (
-								<div className="setting__inline">
-									<input id="da-key" className="field__input field__input--wide" type="password" autoComplete="off" placeholder={ keyStatus.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (…%s). Type to replace.', 'sigma' ), keyStatus.last4 ) : __( 'Paste the key', 'sigma' ) } value={ ( draft[ keyField ] as string ) ?? '' } onChange={ ( e ) => set( keyField, e.target.value ) } />
-									{ keyStatus.set && (
-										<button type="button" className="button button--link" onClick={ () => set( keyField, '' ) }>
-											{ __( 'Remove saved key', 'sigma' ) }
-										</button>
-									) }
-								</div>
-							) }
-						</Row>
-					</>
-				) }
-				<Row label={ __( 'Streaming', 'sigma' ) } hint={ __( 'Shows whether answers can appear word by word on this server.', 'sigma' ) }>
-					<StreamTest />
-				</Row>
+				<ProviderPicker data={ data } rev={ providersRev } s={ s } set={ set } streamTest={ <StreamTest /> } />
 			</Group>
 
 			<Group title={ __( 'Knowledge', 'sigma' ) }>
@@ -534,6 +630,7 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 							{ __( 'Rebuild now', 'sigma' ) }
 						</button>
 					</div>
+					<ResultNotice result={ rebuildResult } onDismiss={ () => setRebuildResult( null ) } />
 				</Row>
 			</Group>
 
@@ -575,39 +672,7 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 				</Row>
 			</Group>
 
-			{ provider !== 'mock' && keyStatus.source !== 'constant' && (
-				<DevPanel>
-					<Row label={ __( 'Key in wp-config.php', 'sigma' ) } hint={ __( 'Optional. A key defined there replaces the one above.', 'sigma' ) }>
-						<CopyField value={ keyConstant } />
-					</Row>
-				</DevPanel>
-			) }
 		</Sections>
-	);
-}
-
-/**
- * Model (plan v1.17): a select of the provider's curated models (server list, newest first), each as
- * "label (id)". A stored model that isn't in the list (older or custom) stays selectable as an extra
- * option, so saving never changes it silently.
- */
-function ModelRow( { provider, s, set }: { provider: 'anthropic' | 'openai'; s: Settings; set: SetFn } ) {
-	const field = provider === 'openai' ? 'openai_model' : 'anthropic_model';
-	const list = s.models?.[ provider ] ?? [];
-	const fallback = list.find( ( m ) => m.default )?.id ?? list[ 0 ]?.id ?? '';
-	const value = s[ field ] || fallback;
-	const listed = list.some( ( m ) => m.id === value );
-	return (
-		<Row label={ __( 'Model', 'sigma' ) } htmlFor="da-model" hint={ __( 'Faster models answer sooner and cost less; the most capable ones are slower and cost more.', 'sigma' ) }>
-			<select id="da-model" className="field__select field__input--wide" value={ value } onChange={ ( e ) => set( field, e.target.value ) }>
-				{ list.map( ( m ) => (
-					<option key={ m.id } value={ m.id }>
-						{ m.default ? /* translators: 1: model name, 2: model id. */ sprintf( __( '%1$s (%2$s, default)', 'sigma' ), m.label, m.id ) : /* translators: 1: model name, 2: model id. */ sprintf( __( '%1$s (%2$s)', 'sigma' ), m.label, m.id ) }
-					</option>
-				) ) }
-				{ ! listed && value ? <option value={ value }>{ /* translators: %s: model id. */ sprintf( __( '%s (current, not in the list)', 'sigma' ), value ) }</option> : null }
-			</select>
-		</Row>
 	);
 }
 
@@ -851,8 +916,10 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 	const [ testing, setTesting ] = useState( false );
 	const secret = s.turnstile_secret;
 	const keysChanged = draft.turnstile_site_key !== undefined || ( draft.turnstile_secret ?? '' ) !== '';
+	const [ testHidden, setTestHidden ] = useState( false );
 	const run = async () => {
 		setTesting( true );
+		setTestHidden( false );
 		try {
 			setTest( await post< { ok: boolean; codes: string[] } >( '/admin/turnstile/test' ) );
 		} catch ( e ) {
@@ -899,7 +966,10 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 					</button>
 					{ dirty && <span className="field__hint">{ __( 'Save first.', 'sigma' ) }</span> }
 				</div>
-				{ test && ( test.ok ? <Notice kind="success">{ __( 'Secret accepted.', 'sigma' ) }</Notice> : <Notice kind="danger">{ /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'sigma' ), test.codes.join( ', ' ) || __( 'no reason given', 'sigma' ) ) }</Notice> ) }
+				<ResultNotice
+					result={ test && ! testHidden ? ( test.ok ? { kind: 'success', text: __( 'Secret accepted.', 'sigma' ) } : { kind: 'danger', text: /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'sigma' ), test.codes.join( ', ' ) || __( 'no reason given', 'sigma' ) ) } ) : null }
+					onDismiss={ () => setTestHidden( true ) }
+				/>
 			</Row>
 			<Row label={ __( 'Appearance', 'sigma' ) } htmlFor="da-ts-look">
 				<select id="da-ts-look" className="field__select" value={ s.turnstile_appearance } onChange={ ( e ) => set( 'turnstile_appearance', e.target.value as Settings[ 'turnstile_appearance' ] ) }>
@@ -970,60 +1040,62 @@ function TeamGroup( { initial, s, set, onTeam }: { initial: TeamMember[]; s: Set
 			{ members.length === 0 ? (
 				<p className="setting__note">{ __( 'No one yet. Add Authors, Editors or Administrators below.', 'sigma' ) }</p>
 			) : (
-				<table className="table">
-					<thead>
-						<tr>
-							<th className="table__head-cell">
-								<span hidden>{ __( 'Order', 'sigma' ) }</span>
-							</th>
-							<th className="table__head-cell">{ __( 'Person', 'sigma' ) }</th>
-							<th className="table__head-cell">{ __( 'Role', 'sigma' ) }</th>
-							<th className="table__head-cell">{ __( 'Avatar', 'sigma' ) }</th>
-							<th className="table__head-cell">
-								<span hidden>{ __( 'Remove', 'sigma' ) }</span>
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{ members.map( ( m, i ) => (
-							<tr
-								key={ m.id }
-								className="table__row"
-								draggable
-								onDragStart={ () => setDragging( i ) }
-								onDragEnd={ () => setDragging( null ) }
-								onDragOver={ ( e ) => e.preventDefault() }
-								onDrop={ () => {
-									if ( dragging !== null ) {
-										move( dragging, i );
-									}
-									setDragging( null );
-								} }
-							>
-								<td className="table__cell" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Drag to reorder %s', 'sigma' ), m.name ) }>
-									<Icon name="grip-vertical" />
-								</td>
-								<td className="table__cell">
-									<span className="cluster">
-										<img className="avatar avatar--sm" src={ m.avatar } alt="" width={ 24 } height={ 24 } />
-										<span>
-											<strong>{ m.name }</strong> <span className="setting__note">{ /* translators: %s: chat name. */ sprintf( __( 'as “%s”', 'sigma' ), m.chat_name ) }</span>
-										</span>
-									</span>
-								</td>
-								<td className="table__cell table__cell--muted">{ m.role }</td>
-								<td className="table__cell">
-									<AvatarBadge m={ m } />
-								</td>
-								<td className="table__cell">
-									<button type="button" className="button button--link" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Remove %s', 'sigma' ), m.name ) } onClick={ () => update( members.filter( ( x ) => x.id !== m.id ) ) }>
-										{ __( 'Remove', 'sigma' ) }
-									</button>
-								</td>
+				<div className="team-table-wrap">
+					<table className="table">
+						<thead>
+							<tr>
+								<th className="table__head-cell">
+									<span hidden>{ __( 'Order', 'sigma' ) }</span>
+								</th>
+								<th className="table__head-cell">{ __( 'Person', 'sigma' ) }</th>
+								<th className="table__head-cell">{ __( 'Role', 'sigma' ) }</th>
+								<th className="table__head-cell">{ __( 'Avatar', 'sigma' ) }</th>
+								<th className="table__head-cell">
+									<span hidden>{ __( 'Remove', 'sigma' ) }</span>
+								</th>
 							</tr>
-						) ) }
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{ members.map( ( m, i ) => (
+								<tr
+									key={ m.id }
+									className="table__row"
+									draggable
+									onDragStart={ () => setDragging( i ) }
+									onDragEnd={ () => setDragging( null ) }
+									onDragOver={ ( e ) => e.preventDefault() }
+									onDrop={ () => {
+										if ( dragging !== null ) {
+											move( dragging, i );
+										}
+										setDragging( null );
+									} }
+								>
+									<td className="table__cell" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Drag to reorder %s', 'sigma' ), m.name ) }>
+										<Icon name="grip-vertical" />
+									</td>
+									<td className="table__cell">
+										<span className="cluster">
+											<img className="avatar avatar--sm" src={ m.avatar } alt="" width={ 24 } height={ 24 } />
+											<span>
+												<strong>{ m.name }</strong> <span className="setting__note">{ /* translators: %s: chat name. */ sprintf( __( 'as “%s”', 'sigma' ), m.chat_name ) }</span>
+											</span>
+										</span>
+									</td>
+									<td className="table__cell table__cell--muted">{ m.role }</td>
+									<td className="table__cell">
+										<AvatarBadge m={ m } />
+									</td>
+									<td className="table__cell">
+										<button type="button" className="button button--link" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Remove %s', 'sigma' ), m.name ) } onClick={ () => update( members.filter( ( x ) => x.id !== m.id ) ) }>
+											{ __( 'Remove', 'sigma' ) }
+										</button>
+									</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
+				</div>
 			) }
 			{ members.length > 0 && (
 				<div className="setting__inline">
@@ -1033,7 +1105,7 @@ function TeamGroup( { initial, s, set, onTeam }: { initial: TeamMember[]; s: Set
 					<span className="setting__note">{ unsaved ? __( 'Save the team first.', 'sigma' ) : __( 'The chat box keeps its own copies. They also refresh on save and daily.', 'sigma' ) }</span>
 				</div>
 			) }
-			{ refreshError && <Notice kind="danger">{ refreshError }</Notice> }
+			<ResultNotice result={ refreshError ? { kind: 'danger', text: refreshError } : null } onDismiss={ () => setRefreshError( '' ) } />
 			<div className="settings">
 				<Row label={ __( 'Add', 'sigma' ) } htmlFor="da-team-search">
 					<div className="field">
@@ -1208,7 +1280,7 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 						{ running === 'test' ? __( 'Sending…', 'sigma' ) : __( 'Send test email', 'sigma' ) }
 					</button>
 				</div>
-				{ message && <Notice kind={ message.kind }>{ message.text }</Notice> }
+				<ResultNotice result={ message } onDismiss={ () => setMessage( null ) } />
 				{ report && (
 					<table className="table">
 						<tbody>
@@ -1300,10 +1372,10 @@ function CopyField( { value }: { value: string } ) {
 /** Setup progress, on every tab. Each step links to the tab that finishes it. */
 export function setupSteps( data: SettingsResponse ): { done: boolean; label: string; href: string }[] {
 	const st = data.settings;
-	const key = st.provider === 'openai' ? st.openai_key : st.anthropic_key;
 	const steps: { done: boolean; label: string; href: string }[] = [ { done: st.enabled && ! data.killed, label: __( 'Chat box switched on', 'sigma' ), href: '#chat-box' } ];
 	if ( st.ai_enabled ) {
-		steps.push( { done: st.provider === 'mock' || key.set, label: __( 'Add the AI provider key', 'sigma' ), href: '#agent' } );
+		// §21.5: the server accepts only a provider that is set up, so a chosen one is a working one.
+		steps.push( { done: agentProviderOf( st ) !== '', label: __( 'Choose the AI provider', 'sigma' ), href: '#agent' } );
 		steps.push( { done: st.sources.length > 0, label: __( 'Choose what the agent answers from', 'sigma' ), href: '#agent' } );
 	}
 	if ( st.human_enabled ) {

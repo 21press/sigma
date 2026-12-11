@@ -10,9 +10,15 @@ export interface Settings {
 	admins_only: boolean;
 	ai_enabled: boolean;
 	human_enabled: boolean;
+	/** 0.2.5's choice, kept for a downgrade (§21.3): only ever anthropic | openai | mock. The agent uses agent_provider. */
 	provider: 'anthropic' | 'openai' | 'mock';
+	/** §21.3: the agent's provider: an id set up in API Providers, `mock` (local sites), or '' (none yet). */
+	agent_provider?: string;
 	anthropic_model: string;
 	openai_model: string;
+	google_model?: string;
+	/** §21.3: the model for each OpenAI-compatible provider (presets and Custom), by id. */
+	provider_models?: Record< string, string >;
 	sources: string[];
 	context_budget: number;
 	support_email: string;
@@ -58,6 +64,8 @@ export interface Settings {
 	teaser_enabled: boolean;
 	launcher_pulse: boolean;
 	voice_input: boolean;
+	/** §20.2: Sigma's WordPress abilities for AI agents (MCP). Admin only; the abilities can't change it. */
+	abilities_enabled?: boolean;
 	mail_transport: 'php' | 'smtp';
 	smtp_host: string;
 	smtp_port: number;
@@ -80,7 +88,7 @@ export interface Settings {
 	mock_allowed: boolean;
 	text_defaults: Record< string, string >;
 	/** Models offered per provider, newest first, one marked default (plan v1.17). */
-	models: Record< 'anthropic' | 'openai', ModelOption[] >;
+	models: Partial< Record< 'anthropic' | 'openai' | 'google', ModelOption[] > >;
 }
 
 export interface Corpus {
@@ -120,6 +128,8 @@ export interface SettingsResponse {
 	cloudflare: { source: 'bundled' | 'refreshed'; count: number; fetched_at: string; age_days: number; stale: boolean; behind: boolean };
 	ai_status: string;
 	killed: boolean;
+	/** §20.2: `enabled` after SIGMA_ABILITIES and the setting; `count` is the catalogue size; `forced` is SIGMA_ABILITIES, or null. */
+	abilities?: { enabled: boolean; count: number; forced: boolean | null };
 }
 
 export interface BotAvatar {
@@ -243,4 +253,74 @@ export interface KnowledgeImportResult {
 	result: 'created' | 'replaced' | 'refused';
 	id?: number;
 	reason?: 'extension' | 'size' | 'encoding' | 'empty' | string;
+}
+
+/* ---------------------------------------------------------------- API Providers (plan §21) */
+
+export type NativeId = 'anthropic' | 'openai' | 'google';
+export type ProviderId = NativeId | 'openrouter' | 'mistral' | 'xai' | 'perplexity' | 'azure' | 'ollama' | 'lmstudio' | `custom-${ number }`;
+
+/** Where a provider's key comes from (§21.3 key order): wp-config.php, saved here, WordPress Connectors, the sigma_api_key filter. */
+export interface ProviderKey {
+	set: boolean;
+	source: 'constant' | 'settings' | 'connectors' | 'filter' | 'unreadable' | 'none';
+	last4: string;
+	/** A wp-config key's host and whether a *_HOST constant pins it there (Azure). */
+	host?: string;
+	host_pinned?: boolean;
+}
+
+export interface ProviderModel {
+	id: string;
+	label: string;
+	context?: number;
+	price?: { in: number; out: number } | null;
+	price_source?: 'registry' | 'settings' | 'unknown';
+	/** The curated default (natives). */
+	default?: boolean;
+}
+
+export interface ProviderUse {
+	feature: 'agent' | string;
+	use: 'answers' | string;
+	model: string;
+	/** AI answers are on. */
+	on: boolean;
+}
+
+export interface ProviderConnection {
+	base_url: string;
+	base_url_editable?: boolean;
+	api_version?: string;
+	deployment?: string;
+	test_model?: string;
+	name?: string;
+}
+
+/** One provider as GET /admin/providers lists it (never its key). */
+export interface ProviderInfo {
+	id: ProviderId;
+	kind: 'native' | 'preset' | 'custom';
+	label: string;
+	needs_key?: boolean;
+	key?: ProviderKey;
+	models?: ProviderModel[];
+	used_by?: ProviderUse[];
+	/** Callable now (Test works). */
+	ready?: boolean;
+	/** Set up: the agent can pick it. */
+	configured?: boolean;
+	/** The last test, or null (never, or the key or address changed since). */
+	test?: { ok: boolean; at: string; code: string } | null;
+	connection?: ProviderConnection;
+	/** Something saved here can be removed (a stored key, saved fields, a last test, or a Custom entry). In-use is
+	 *  checked on removal (409 provider_in_use). A key in wp-config.php or Connectors alone isn't removable. */
+	removable?: boolean;
+}
+
+export interface ProviderTest {
+	ok: boolean;
+	code: string;
+	message: string;
+	latency_ms: number;
 }

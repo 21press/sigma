@@ -49,22 +49,30 @@ final class Anthropic_Provider implements Streaming_Provider {
 	 */
 	public function body( Prompt $prompt, array $messages, array $options ): array {
 		$model = (string) ( $options['model'] ?? 'claude-haiku-5-5' );
-		$body  = array(
+		// Anthropic refuses an empty text block (400 "text content blocks must be non-empty"): a part with no text
+		// is left out. The cached part keeps the cache breakpoint; the connection test has no dynamic part.
+		$system = array();
+		if ( '' !== trim( $prompt->cached ) ) {
+			$system[] = array(
+				'type'          => 'text',
+				'text'          => $prompt->cached,
+				'cache_control' => array( 'type' => 'ephemeral' ),
+			);
+		}
+		if ( '' !== trim( $prompt->dynamic ) ) {
+			$system[] = array(
+				'type' => 'text',
+				'text' => $prompt->dynamic,
+			);
+		}
+		$body = array(
 			'model'      => $model,
 			'max_tokens' => min( Provider::MAX_OUTPUT_TOKENS, max( 1, (int) ( $options['max_tokens'] ?? 900 ) ) ), // §10b: never above 1,200.
-			'system'     => array(
-				array(
-					'type'          => 'text',
-					'text'          => $prompt->cached,
-					'cache_control' => array( 'type' => 'ephemeral' ),
-				),
-				array(
-					'type' => 'text',
-					'text' => $prompt->dynamic,
-				),
-			),
-			'messages'   => $messages,
 		);
+		if ( $system ) {
+			$body['system'] = $system;
+		}
+		$body['messages'] = Prompt::turns( $messages );
 
 		// §10b: the lowest thinking each model accepts, and the 1,200-token cap for every model.
 		$thinking = self::thinking_for( $model );
@@ -84,8 +92,8 @@ final class Anthropic_Provider implements Streaming_Provider {
 	}
 
 	/**
-	 * How to turn thinking off for a model, or null when it can't be (Claude Opus 5.5: thinking is
-	 * always on; `disabled` and `budget_tokens` are a 400 at every effort, so effort `low` is the floor).
+	 * How to turn thinking off for a model, or null when it can't be (Claude Opus 5.5 and Fable 5.2:
+	 * thinking is always on; `disabled` and `budget_tokens` are a 400 at every effort, so effort `low` is the floor).
 	 * Haiku 5.5 accepts `disabled` (at its default effort, medium); Sonnet 5.5 rejects `disabled` and
 	 * turns thinking off with `between_tools`.
 	 *

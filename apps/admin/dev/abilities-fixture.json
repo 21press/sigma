@@ -1,0 +1,341 @@
+{
+	"_note": "34 definitions read from Sigma 0.3.0 (Abilities::definitions(), da-review build 1585246) plus the 6 provider abilities of plan §21.5, whose labels and texts here are mock data until WPD's PR 3.",
+	"categories": [
+		{
+			"slug": "sigma-overview",
+			"label": "Sigma: overview",
+			"description": "Start here: the state of the Sigma help desk and what an agent can do.",
+			"abilities": [
+				{
+					"name": "sigma/get-overview",
+					"label": "Get the Sigma overview",
+					"description": "Start here. The state of the Sigma help desk: version, whether the chat box and AI are on, provider and model, API key status (never the key), mail and Turnstile health, warnings and admin notices, knowledge counts, this month's AI usage, and the other Sigma abilities by category.",
+					"readonly": true,
+					"destructive": false
+				}
+			]
+		},
+		{
+			"slug": "sigma-settings",
+			"label": "Sigma: settings",
+			"description": "Read and change every Sigma setting; set write-only secrets.",
+			"abilities": [
+				{
+					"name": "sigma/get-settings",
+					"label": "Get Sigma settings",
+					"description": "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, mcp), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-settings-schema",
+					"label": "Get the Sigma settings schema",
+					"description": "Every setting with its type, allowed values, limits, default, section and whether an agent can write it, plus the model choices and the default widget texts.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/update-settings",
+					"label": "Update Sigma settings",
+					"description": "Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. Secrets go through sigma/set-secret; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/reset-settings",
+					"label": "Reset Sigma settings",
+					"description": "Put whole sections or single settings back to their defaults. Never touches secrets or agent access.",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/set-secret",
+					"label": "Set or clear a Sigma secret",
+					"description": "Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is.",
+					"readonly": false,
+					"destructive": true
+				}
+			]
+		},
+		{
+			"slug": "sigma-ai",
+			"label": "Sigma: AI agent",
+			"description": "Models, instructions, status and a preview of the AI help desk.",
+			"abilities": [
+				{
+					"name": "sigma/list-models",
+					"label": "List AI models",
+					"description": "The AI providers and their models, with the chosen provider and model. Change them with sigma/update-settings (provider, anthropic_model, openai_model).",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-instructions",
+					"label": "Get the AI instructions",
+					"description": "The editable instructions, the default text and the protected system rules (read-only).",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/update-instructions",
+					"label": "Update the AI instructions",
+					"description": "Save new instructions for the AI (plain text, at most 4,000 characters). Try them first with sigma/ask-preview and its `instructions` input.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/reset-instructions",
+					"label": "Reset the AI instructions",
+					"description": "Put the default instructions back. The saved custom text is lost.",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/test-connection",
+					"label": "Check whether the AI can answer",
+					"description": "Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, provider_not_allowed, no_sources or no_key. For a real answer, use sigma/ask-preview.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/ask-preview",
+					"label": "Ask the Sigma AI a question (preview)",
+					"description": "Ask the AI a question the way a visitor would, optionally with draft instructions, and get its answer as plain text with the links and knowledge entries it used. Costs real tokens and counts in usage, but is not saved as a conversation. 20 an hour per user.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/list-providers",
+					"label": "List the AI providers",
+					"description": "Every AI provider: whether it is set up, its key status (never the key), its last test and what uses it.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/update-provider",
+					"label": "Update an AI provider",
+					"description": "Save a provider's key (write-only) and connection: base URL, Azure deployment and API version, a Custom provider's name.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/add-custom-provider",
+					"label": "Add a Custom provider",
+					"description": "Add an OpenAI-compatible provider with a name, a base URL and an optional key.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/remove-provider",
+					"label": "Remove an AI provider",
+					"description": "Remove a provider's saved key, or a Custom provider. Refused while the AI agent uses it.",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/test-provider",
+					"label": "Test an AI provider",
+					"description": "Send one very short question to a provider with its saved key and report whether it answered.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/refresh-provider-models",
+					"label": "Load a provider's models",
+					"description": "Fetch the model list of an OpenAI-compatible provider.",
+					"readonly": true,
+					"destructive": false
+				}
+			]
+		},
+		{
+			"slug": "sigma-knowledge",
+			"label": "Sigma: knowledge base",
+			"description": "Knowledge entries the AI answers from, and the corpus of docs.",
+			"abilities": [
+				{
+					"name": "sigma/list-knowledge",
+					"label": "List knowledge entries",
+					"description": "A page of knowledge entries (without their text), newest change first, with counts per status. The AI answers from active entries.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-knowledge",
+					"label": "Get a knowledge entry",
+					"description": "One knowledge entry with its full text.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/create-knowledge",
+					"label": "Create a knowledge entry",
+					"description": "Add a knowledge entry: first-hand facts the AI treats as the truth (prices, policies, how-tos). Draft unless status is active.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/update-knowledge",
+					"label": "Update a knowledge entry",
+					"description": "Change the title, text, status or source of a knowledge entry. Only the fields given change.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/delete-knowledge",
+					"label": "Delete a knowledge entry",
+					"description": "Delete a knowledge entry for good (no trash).",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/bulk-knowledge",
+					"label": "Activate, draft or delete knowledge entries",
+					"description": "Make up to 500 entries active, move them to draft, or delete them for good.",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/import-knowledge",
+					"label": "Import knowledge files",
+					"description": "Import up to 50 .md or .txt files (UTF-8, 1 MB each). Each becomes an entry; a title that matches an existing entry replaces its text.",
+					"readonly": false,
+					"destructive": true
+				},
+				{
+					"name": "sigma/list-knowledge-titles",
+					"label": "List knowledge titles",
+					"description": "The id and title of every knowledge entry, any status.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-corpus",
+					"label": "Get the corpus status",
+					"description": "The corpus the AI answers from: whether it is built, its sources and documents, its size against the budget, and whether a rebuild is pending.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/rebuild-corpus",
+					"label": "Rebuild the corpus",
+					"description": "Rebuild the corpus now, in WP-Cron. It also rebuilds by itself after content changes.",
+					"readonly": false,
+					"destructive": false
+				}
+			]
+		},
+		{
+			"slug": "sigma-conversations",
+			"label": "Sigma: conversations",
+			"description": "Visitor conversations: read, find by email, retry handoff emails, delete.",
+			"abilities": [
+				{
+					"name": "sigma/list-conversations",
+					"label": "List conversations",
+					"description": "A page of visitor conversations, newest activity first, with a status filter and a search in emails, names, pages and messages.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-conversation",
+					"label": "Get a conversation",
+					"description": "A conversation and a page of its messages, oldest first, each with the knowledge entries it cited.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/find-conversations-by-email",
+					"label": "Find conversations by email",
+					"description": "Every conversation of a visitor email, for privacy requests (export or erase).",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/retry-support-email",
+					"label": "Retry a handoff email",
+					"description": "Send the support email of a conversation's handoff again, to the configured support address.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/delete-conversations",
+					"label": "Delete conversations",
+					"description": "Delete up to 100 conversations by id, with all their messages, for good. This cannot be undone.",
+					"readonly": false,
+					"destructive": true
+				}
+			]
+		},
+		{
+			"slug": "sigma-mail",
+			"label": "Sigma: mail",
+			"description": "Check the mail connection and send a test email to the support address.",
+			"abilities": [
+				{
+					"name": "sigma/check-mail",
+					"label": "Check the SMTP connection",
+					"description": "Connect to the saved SMTP server step by step (DNS, connect, TLS, login) without sending anything, and report each step.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/send-test-email",
+					"label": "Send a test email",
+					"description": "Send a test email to the configured support address, the way handoffs go. Never to another address. 5 an hour per user.",
+					"readonly": false,
+					"destructive": false
+				}
+			]
+		},
+		{
+			"slug": "sigma-team",
+			"label": "Sigma: team",
+			"description": "Who can be on the support team, and their avatars.",
+			"abilities": [
+				{
+					"name": "sigma/list-team-candidates",
+					"label": "List team candidates",
+					"description": "Users who can be on the support team (Authors and above), up to 50. Put their ids in the `team` setting with sigma/update-settings.",
+					"readonly": true,
+					"destructive": false
+				},
+				{
+					"name": "sigma/refresh-avatars",
+					"label": "Refresh team avatars",
+					"description": "Make the team's avatar copies again now. Returns the team with each member's avatar status.",
+					"readonly": false,
+					"destructive": false
+				}
+			]
+		},
+		{
+			"slug": "sigma-security",
+			"label": "Sigma: security and usage",
+			"description": "Cloudflare Turnstile, Cloudflare IP ranges and AI usage.",
+			"abilities": [
+				{
+					"name": "sigma/test-turnstile",
+					"label": "Test the Turnstile keys",
+					"description": "Check the saved Cloudflare Turnstile keys with Cloudflare. Turnstile can be switched on (turnstile_enabled) only after this passes.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/refresh-cloudflare-ranges",
+					"label": "Refresh Cloudflare IP ranges",
+					"description": "Download Cloudflare's current IP ranges, used to find the visitor IP behind Cloudflare. The current list stays when the download fails.",
+					"readonly": false,
+					"destructive": false
+				},
+				{
+					"name": "sigma/get-usage",
+					"label": "Get AI usage",
+					"description": "AI calls and estimated cost: this month and last (summary), or one month with token counts.",
+					"readonly": true,
+					"destructive": false
+				}
+			]
+		}
+	]
+}

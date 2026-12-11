@@ -131,14 +131,13 @@ final class Corpus {
 		foreach ( $sources as $type ) {
 			$posts = get_posts(
 				array(
-					'post_type'        => $type,
-					'post_status'      => 'publish',
-					'has_password'     => false,
-					'numberposts'      => -1,
-					'orderby'          => 'ID',
-					'order'            => 'ASC',
-					'suppress_filters' => true,
-					'no_found_rows'    => true,
+					'post_type'     => $type,
+					'post_status'   => 'publish',
+					'has_password'  => false,
+					'numberposts'   => -1,
+					'orderby'       => 'ID',
+					'order'         => 'ASC',
+					'no_found_rows' => true,
 				)
 			);
 			foreach ( $posts as $post ) {
@@ -356,15 +355,16 @@ final class Corpus {
 	 * @return int|\WP_Error|null
 	 */
 	private static function count_exact( string $block ) {
-		if ( 'anthropic' !== Settings::get( 'provider' ) ) {
+		$choice = \TwentyOnePress\Sigma\AI\Providers::choice(); // §21.5: the agent's provider.
+		if ( 'anthropic' !== $choice['provider'] ) {
 			return null;
 		}
-		$key = Settings::api_key( 'anthropic' );
+		$key = \TwentyOnePress\Sigma\AI\Providers::key( 'anthropic' );
 		if ( '' === $key ) {
 			return null;
 		}
 		$prompt = new Prompt( $block, Answerer::context( home_url( '/' ) ) );
-		return ( new Anthropic_Provider( $key ) )->count_tokens( $prompt, (string) Settings::get( 'anthropic_model' ) );
+		return ( new Anthropic_Provider( $key ) )->count_tokens( $prompt, $choice['model'] );
 	}
 
 	/**

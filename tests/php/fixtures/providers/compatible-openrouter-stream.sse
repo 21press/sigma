@@ -1,0 +1,10 @@
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1","provider":"Mistral","model":"mistralai/mistral-small","object":"chat.completion.chunk","created":1790000000,"choices":[{"index":0,"delta":{"role":"assistant","content":"Switch on Snippets."},"finish_reason":null}]}
+
+data: {"id":"gen-1","provider":"Mistral","model":"mistralai/mistral-small","object":"chat.completion.chunk","created":1790000000,"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":"stop"}]}
+
+data: {"id":"gen-1","provider":"Mistral","model":"mistralai/mistral-small","object":"chat.completion.chunk","created":1790000000,"choices":[],"usage":{"prompt_tokens":3100,"completion_tokens":5,"total_tokens":3105,"prompt_tokens_details":{"cached_tokens":2048}}}
+
+data: [DONE]
+

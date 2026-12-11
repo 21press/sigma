@@ -20,12 +20,46 @@
 	margin: 16px 20px 0;
 }
 
-/* Live preview: the save bar keeps its buttons clear of the corner where the preview chat box sits
-   (Preview.tsx sets --preview-clear-left / --preview-clear-right from the launcher's side and offset). */
+/* The save bar (§21.11) is fixed to the window's bottom edge, from the admin menu's right edge to the window's
+   right edge, so a short tab doesn't leave it mid-screen. --sb-menu follows wp-admin's own #wpcontent margin:
+   160px, 36px folded (body.folded, or body.auto-fold at 960px or less), 0 at 782px or less; RTL mirrors it.
+   The live preview: the buttons keep clear of the corner where the preview chat box sits (Preview.tsx sets
+   --preview-clear-left / --preview-clear-right from the launcher's side and its offset from the window edge,
+   so the part of it over the admin menu is subtracted). */
+.sigma-admin.sigma-admin { --sb-menu: 160px; }
+body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
+@media (max-width: 960px) { body.auto-fold .sigma-admin.sigma-admin { --sb-menu: 36px; } }
+@media (max-width: 782px) { :is(body, body.folded, body.auto-fold) .sigma-admin.sigma-admin { --sb-menu: 0px; } }
+/* Alpha ca3701f made its bar sticky with the buttons on the right (for screens whose content scrolls in a frame);
+   Sigma's bar stays pinned to the window, buttons on the left (§21.11, PR #14). */
 .sigma-admin.sigma-admin .save-bar {
-	padding-left: max(var(--space-lg), var(--preview-clear-left, 0px));
+	position: fixed;
+	/* Owner, 0.3.0: one step more room above and below the buttons: 20 px on desktop, 16 px on a phone (plus the
+	   home-indicator inset). --save-bar-height is measured, so the page's spacer grows with it. */
+	padding-top: calc(var(--space-unit) * 5);
+	padding-bottom: calc(var(--space-unit) * 5);
+	left: var(--sb-menu);
+	right: 0;
+	padding-left: max(var(--space-lg), calc(var(--preview-clear-left, 0px) - var(--sb-menu)));
 	padding-right: max(var(--space-lg), var(--preview-clear-right, 0px));
 }
+.rtl .sigma-admin.sigma-admin .save-bar {
+	left: 0;
+	right: var(--sb-menu);
+	padding-left: max(var(--space-lg), var(--preview-clear-left, 0px));
+	padding-right: max(var(--space-lg), calc(var(--preview-clear-right, 0px) - var(--sb-menu)));
+}
+@media (max-width: 782px) {
+	.sigma-admin.sigma-admin .save-bar {
+		padding-top: var(--space-md);
+		padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+	}
+}
+/* Room for the bar while it shows (SettingsScreen.tsx measures it): the last card and the notice end above it. */
+.sigma-admin.sigma-admin:has(.save-bar) { padding-bottom: var(--save-bar-height, 0px); }
+/* Everything on the left: [Save changes] [Discard], then the message, which wraps under the buttons on a phone. */
+.sigma-admin.sigma-admin .save-bar__message { min-width: 0; }
+.sigma-admin.sigma-admin .save-bar__actions { margin-left: 0; justify-content: flex-start; }
 
 /* The plugin icon next to the name in the top bar (assets/plugin-icon.svg, in the sprite). */
 .sigma-admin.sigma-admin .brand-mark {
@@ -74,11 +108,11 @@
 
 
 /*
- * Notices and toasts without the coloured left stripe (owner, 0.1.6). Alpha draws a 4px left accent;
+ * Notices without the coloured left stripe (owner, 0.1.6). Alpha draws a 4px left accent;
  * here the border is the same 1px all round, in the tone colour at low strength, keeping the soft tinted
  * background, the icon and the radius. Upstream fix belongs in 21press/alpha (alpha.css is generated).
  */
-.sigma-admin.sigma-admin :is(.notice, .toast) {
+.sigma-admin.sigma-admin .notice {
 	--tone: var(--color-action-primary);
 	border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--color-border-default));
 }
@@ -93,11 +127,11 @@
 /* wp-admin styles a notice's <p> (margins, its own grey text): inside Sigma it reads like the rest of the app. */
 .sigma-admin.sigma-admin .notice > p { margin: 0; padding: 0; color: inherit; font-size: inherit; line-height: inherit; }
 
-.sigma-admin.sigma-admin :is(.notice--success, .toast--success) { --tone: var(--color-success); }
+.sigma-admin.sigma-admin .notice--success { --tone: var(--color-success); }
 
-.sigma-admin.sigma-admin :is(.notice--warning, .toast--warning) { --tone: var(--color-warning); }
+.sigma-admin.sigma-admin .notice--warning { --tone: var(--color-warning); }
 
-.sigma-admin.sigma-admin :is(.notice--danger, .toast--danger) { --tone: var(--color-danger); }
+.sigma-admin.sigma-admin .notice--danger { --tone: var(--color-danger); }
 
 .sigma-admin.sigma-admin .notice--success { background: var(--color-success-soft); }
 
@@ -139,13 +173,6 @@
 	padding: 0 var(--space-lg) var(--space-md);
 }
 
-.sigma-admin.sigma-admin .knowledge__toast {
-	position: fixed;
-	inset-block-end: var(--space-lg);
-	inset-inline-end: var(--space-lg);
-	z-index: 110;
-}
-
 .sigma-admin.sigma-admin .knowledge__delete {
 	margin-inline-end: auto;
 	color: var(--color-danger);
@@ -164,7 +191,7 @@
 
 /* Phones: the table scrolls inside its card instead of widening the page. */
 @media (max-width: 782px) {
-	.sigma-admin.sigma-admin .knowledge-table-wrap {
+	.sigma-admin.sigma-admin :is(.knowledge-table-wrap, .team-table-wrap) {
 		overflow-x: auto;
 	}
 }
@@ -241,6 +268,29 @@
 	box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / .12));
 }
 
+/* Close for a failed preview's card: phones only (below wp-admin's 783px), where the card covers the screen's buttons. */
+.sigma-admin.sigma-admin .preview-loading__close {
+	display: none;
+	flex: none;
+	place-items: center;
+	inline-size: 32px;
+	block-size: 32px;
+	margin: -6px -8px -6px 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--color-text-secondary);
+	cursor: pointer;
+}
+
+.sigma-admin.sigma-admin .preview-loading__close:hover { color: var(--color-text-primary); background: var(--color-bg-subtle); }
+.sigma-admin.sigma-admin .preview-loading__close:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 0; }
+
+@media (max-width: 782px) {
+	.sigma-admin.sigma-admin .preview-loading__close { display: grid; }
+}
+
 /* Tabs (owner, 0.2.5): the current tab's indicator has square ends and lies exactly on the divider, so under it
    there is only accent colour, no grey line; hover keeps Alpha's soft fill and accent text, as before.
    The divider is a 1px inset shadow in the row's 1px bottom padding (not its border), and only the current tab
@@ -261,35 +311,71 @@
 	margin-bottom: -1px;
 }
 
-/* Light/dark switcher (owner, 0.2.5): the moon shows in light ("switch to dark"), the sun in dark ("switch to
-   light"), chosen by data-theme so the PHP frame and the app agree on the first paint. A short cross-fade and turn
-   between them; while switching (data-theme-switching, set for 300 ms by the app) the page's colours ease over.
-   Nothing moves with reduced motion. */
+/* Light/dark switch (owner, 0.3.0): a pill with the sun and the moon side by side; a round thumb slides under the
+   active one (left = light, right = dark). Its position comes from data-theme, so the PHP frame and the app agree on
+   the first paint. Alpha tokens only. While switching (data-theme-switching, set for 300 ms by the app) the page's
+   colours ease over; with reduced motion nothing slides or fades. */
+.sigma-admin.sigma-admin .plugin__theme-toggle {
+	position: relative;
+	direction: ltr; /* the sun stays on the left in RTL too: left = light */
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: center;
+	box-sizing: border-box;
+	width: 56px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-full);
+	background: var(--color-bg-subtle);
+	color: var(--color-text-secondary);
+	cursor: pointer;
+}
+
+/* Hover: a stronger edge, not a darker fill (a darker track would cut the thumb's edge below 3:1; DSGN on #23). */
+.sigma-admin.sigma-admin .plugin__theme-toggle:hover { border-color: var(--color-border-strong); }
+.sigma-admin.sigma-admin .plugin__theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.sigma-admin.sigma-admin .theme-toggle__thumb {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	box-sizing: border-box;
+	width: 22px;
+	height: 22px;
+	border: 1px solid var(--color-border-strong); /* the state indicator: 3:1 against the track (DSGN on #23) */
+	border-radius: var(--radius-full);
+	background: var(--color-bg-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__thumb { transform: translateX(28px); }
+
 .sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon {
-	grid-area: 1 / 1;
+	position: relative; /* above the thumb */
 	display: grid;
 	place-items: center;
+	color: var(--color-text-secondary);
 }
 
-.sigma-admin.sigma-admin .theme-toggle__icon--sun,
-.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__icon--moon {
-	opacity: 0;
-	transform: rotate(-90deg) scale(0.6);
-}
-
-.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__icon--sun {
-	opacity: 1;
-	transform: none;
-}
+/* The active icon in full text colour (the other stays secondary): the sun in light, the moon in dark. */
+.sigma-admin.sigma-admin:not([data-theme="dark"]) .plugin__theme-toggle > .theme-toggle__icon--sun,
+.sigma-admin.sigma-admin[data-theme="dark"] .plugin__theme-toggle > .theme-toggle__icon--moon { color: var(--color-text-primary); }
 
 @media (prefers-reduced-motion: no-preference) {
-	.sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon {
-		transition: opacity 180ms ease, transform 180ms ease;
-	}
+	.sigma-admin.sigma-admin .theme-toggle__thumb { transition: transform 200ms ease-out; }
+	.sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon { transition: color 200ms ease-out; }
+	.sigma-admin.sigma-admin .plugin__theme-toggle { transition: border-color 150ms ease; }
 
 	.sigma-admin.sigma-admin[data-theme-switching],
-	.sigma-admin.sigma-admin[data-theme-switching] *:not(.theme-toggle__icon) {
+	.sigma-admin.sigma-admin[data-theme-switching] *:not(.theme-toggle__icon, .theme-toggle__thumb) {
 		transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease, box-shadow 200ms ease !important;
+	}
+
+	/* Inside a disclosure (MCP Access categories, System rules), Firefox can leave the fade stuck at its start
+	   (light text on the dark page) until a reload: there the colours switch at once. */
+	.sigma-admin.sigma-admin[data-theme-switching] details *:not(.theme-toggle__icon, .theme-toggle__thumb) {
+		transition: none !important;
 	}
 }
 
@@ -336,17 +422,235 @@
 
 /* Dark mode covers the whole wp-admin page on Sigma's screens (owner, 0.2.5), not only the app's own box: below a
    short screen (an empty Conversations list) and under the last card (#wpbody-content's 65px padding and the footer),
-   wp-admin's light page background showed. The body takes the Alpha dark canvas (--gray-900, #1d2327; the tokens
+   wp-admin's light page background showed. The body takes the Alpha dark canvas (--gray-900, #1e1e1e since Alpha ca3701f; the tokens
    are scoped to .sigma-admin, so the value is repeated here). :has() follows the app's own data-theme, also on the
    PHP frame's first paint; the html[data-theme] form (set by the app) covers browsers without :has(). This file
    loads only on Sigma's screens. */
 body:has(#sigma-admin .sigma-admin[data-theme="dark"]),
 html[data-theme="dark"] body.wp-admin {
-	background: #1d2327;
+	background: #1e1e1e;
 	color-scheme: dark;
 }
 
 body:has(#sigma-admin .sigma-admin[data-theme="dark"]) #wpfooter,
 html[data-theme="dark"] body.wp-admin #wpfooter {
-	color: #a7aaad;
+	color: #949494; /* --gray-450, the dark secondary text */
 }
+@media (max-width: 600px) { .sigma-admin.sigma-admin .save-bar__message { flex-basis: 100%; } }
+
+/* ---------------------------------------------------------------- API Providers (plan §21) */
+/* Ported from Flareo AI 1.1 (D27 rows, D26 marks, D16 Select) onto Alpha's semantic tokens. */
+
+/* Set-up providers as rows in the page's card; one opens at a time; "Add provider" below. */
+.sigma-admin.sigma-admin .providers__list { display: flex; flex-direction: column; border-top: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider) { padding: var(--space-md) var(--space-lg); }
+.sigma-admin.sigma-admin :is(.prow, .providers__add) + :is(.prow, .providers__add) { border-top: 1px solid var(--color-border-default); }
+/* RULE (owner, 0.3.0): a coloured edge on one side of a rounded element is a straight, square-ended bar (a pseudo-element, no radius) that stops --radius-card short of each corner and sits at inline-start, so it mirrors in RTL; never an inset shadow or a one-sided border that bends with the corner. */
+.sigma-admin.sigma-admin .prow--open { position: relative; }
+.sigma-admin.sigma-admin .prow--open::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block: var(--radius-card);
+	width: 3px;
+	border-radius: 0;
+	background: var(--color-action-primary);
+	pointer-events: none;
+}
+.sigma-admin.sigma-admin .prow__btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 6px var(--space-sm); align-items: center; width: 100%; margin: 0; padding: var(--space-md) var(--space-lg); border: 0; border-radius: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: var(--text-lg); text-align: start; cursor: pointer; }
+.sigma-admin.sigma-admin .prow__btn:hover { background: var(--color-bg-subtle); }
+.sigma-admin.sigma-admin .prow__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.sigma-admin.sigma-admin :is(.prow__title, .prow__meta) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-sm); min-width: 0; }
+.sigma-admin.sigma-admin .prow__title { font-weight: 600; }
+.sigma-admin.sigma-admin :is(.prow__meta, .prow__preset) { font-weight: 400; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .prow__chip { padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-bg-subtle); border: 1px solid var(--color-border-default); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .prow__btn > .pmark { grid-row: 1 / 3; }
+.sigma-admin.sigma-admin .prow__chev { grid-area: 1 / 3 / 3; display: grid; color: var(--color-text-secondary); transition: rotate 140ms ease; }
+.sigma-admin.sigma-admin [aria-expanded="true"] > .prow__chev { rotate: 180deg; }
+.sigma-admin.sigma-admin .prow__region { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) { .sigma-admin.sigma-admin .prow__chev { transition: none; } }
+@media (max-width: 600px) {
+	.sigma-admin.sigma-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider, .prow__btn) { padding-inline: var(--space-md); }
+}
+
+/* One provider: name and status, its key and connection, "Used by", the actions. */
+.sigma-admin.sigma-admin .provider__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sigma-admin.sigma-admin .provider__actions { flex-wrap: wrap; row-gap: var(--space-sm); }
+.sigma-admin.sigma-admin .provider__status:empty { display: none; }
+.sigma-admin.sigma-admin .provider__status { display: flex; flex-direction: column; gap: var(--space-sm); }
+.sigma-admin.sigma-admin .button--link-danger { color: var(--color-danger); }
+
+/* AI agent → Connection: the empty state and "Manage providers". */
+.sigma-admin.sigma-admin .provider-empty { display: flex; flex-direction: column; gap: var(--space-xs); }
+.sigma-admin.sigma-admin .provider-empty__title { margin: 0; font-weight: 600; font-size: var(--text-lg); }
+.sigma-admin.sigma-admin .provider-manage { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+/* Setup step 1: the provider tiles and the set-up list. */
+.sigma-admin.sigma-admin .ptiles-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sigma-admin.sigma-admin .ptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--space-sm); }
+.sigma-admin.sigma-admin .ptile { position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: var(--space-sm); border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); cursor: pointer; }
+.sigma-admin.sigma-admin .ptile:hover { border-color: var(--color-border-strong); }
+.sigma-admin.sigma-admin .ptile.is-on { border-color: var(--color-action-primary); box-shadow: inset 0 0 0 1px var(--color-action-primary); background: var(--color-action-soft); }
+/* Alpha ca3701f's dark secondary text (#949494) is 4.2:1 on the accent-soft fill of a picked tile or the active
+   Select option; one step lighter there (#a7aaad, 5.46:1) keeps hints like "Claude models" AA (DSGN on #22). */
+.sigma-admin.sigma-admin[data-theme="dark"] :is(.ptile.is-on, .select__option.is-active) { --color-text-secondary: var(--gray-400); }
+.sigma-admin.sigma-admin .ptile:has(.ptile__input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sigma-admin.sigma-admin .ptile__input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.sigma-admin.sigma-admin .ptile__text { display: flex; flex-direction: column; min-width: 0; }
+.sigma-admin.sigma-admin .ptile__title { font-weight: 600; font-size: var(--text-lg); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .ptile__desc { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .psummary { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
+.sigma-admin.sigma-admin .psummary__text { flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin .psummary__title { font-weight: 600; font-size: var(--text-lg); }
+
+/* Provider marks (assets/providers/*.svg): a 28 px slot. One-colour marks are masks in the text colour, 22 px (OpenAI's
+ * file has 25 % clear space, so 44 px); OpenRouter and LM Studio keep their colours on a white tile, also in dark. */
+.sigma-admin.sigma-admin .pmark { flex: none; width: 28px; height: 28px; color: var(--color-text-primary); background: currentColor; -webkit-mask: var(--pmark) center / 22px no-repeat; mask: var(--pmark) center / 22px no-repeat; }
+.sigma-admin.sigma-admin .pmark--openai { -webkit-mask-size: 44px; mask-size: 44px; }
+.sigma-admin.sigma-admin .select__option > .pmark { width: 22px; height: 22px; -webkit-mask-size: 18px; mask-size: 18px; }
+.sigma-admin.sigma-admin .select__option > .pmark--openai { -webkit-mask-size: 36px; mask-size: 36px; }
+@media (forced-colors: active) { .sigma-admin.sigma-admin .pmark { forced-color-adjust: none; background-color: CanvasText; } }
+
+/* The Select (Select.tsx): closed, it's .field__select's twin (height, border, radius, focus, error, disabled). */
+.sigma-admin.sigma-admin .select { position: relative; width: 100%; max-width: 480px; }
+.sigma-admin.sigma-admin .select--wide { max-width: none; }
+.sigma-admin.sigma-admin .setting__inline > .select { flex: 0 1 auto; width: auto; min-width: 160px; }
+.sigma-admin.sigma-admin .setting__inline > .select--wide { flex: 1 1 16rem; min-width: 0; }
+.sigma-admin.sigma-admin .select__trigger { display: flex; align-items: center; gap: var(--space-sm); width: 100%; height: 32px; margin: 0; padding: 0 8px 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-input); background: var(--color-bg-surface); color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--text-lg); line-height: var(--leading-body); text-align: start; cursor: pointer; box-shadow: none; }
+.sigma-admin.sigma-admin :is(.select__trigger:focus-visible, .is-open > .select__trigger, .select__search:focus) { border-color: var(--color-focus); outline: 1px solid var(--color-focus); outline-offset: 0; }
+.sigma-admin.sigma-admin .select__trigger[aria-invalid="true"] { border-color: var(--color-danger); }
+.sigma-admin.sigma-admin .select__trigger:disabled { cursor: not-allowed; background: var(--color-bg-subtle); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__value .select__id { display: inline; margin-inline-start: var(--space-sm); }
+.sigma-admin.sigma-admin .select__value.is-placeholder { color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .select__chevron { flex: none; width: 16px; height: 16px; background: currentColor; color: var(--color-text-secondary); -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') center / 16px no-repeat; mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') center / 16px no-repeat; transition: transform 140ms ease; }
+.sigma-admin.sigma-admin .is-open .select__chevron { transform: rotate(180deg); }
+.sigma-admin.sigma-admin .select__popover { position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 90; min-width: min(280px, 90vw); overflow: hidden; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); }
+.sigma-admin.sigma-admin .select__popover--up { top: auto; bottom: calc(100% + 4px); }
+.sigma-admin.sigma-admin .select__search-row { padding: var(--space-sm); border-bottom: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin .select__search { width: 100%; height: 32px; margin: 0; padding: 0 10px 0 32px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-input); background: var(--color-bg-surface) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23646970" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>') no-repeat left 8px center / 16px; color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--text-lg); box-shadow: none; }
+.sigma-admin[data-theme="dark"] .select__search { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23949494" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>'); }
+[dir="rtl"] .sigma-admin.sigma-admin .select__search { padding: 0 32px 0 10px; background-position: right 8px center; }
+.sigma-admin.sigma-admin .select__search::placeholder { color: var(--color-text-secondary); opacity: 1; }
+.sigma-admin.sigma-admin .select__list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; outline: 0; }
+.sigma-admin.sigma-admin .select__group { display: flex; align-items: center; height: 28px; padding: 0 10px; color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 600; }
+.sigma-admin.sigma-admin .select__option { position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 32px; border-radius: var(--radius-4); color: var(--color-text-primary); font-size: var(--text-lg); cursor: pointer; }
+.sigma-admin.sigma-admin .select__option--tall { height: 48px; }
+.sigma-admin.sigma-admin .select__option--sub { padding-inline-start: 52px; }
+.sigma-admin.sigma-admin .select__option.is-active { background: var(--color-action-soft); box-shadow: inset 0 0 0 1px var(--color-focus); }
+.sigma-admin.sigma-admin .select__option[aria-selected="true"] { font-weight: 600; }
+.sigma-admin.sigma-admin .select__option[aria-selected="true"]::before { content: ""; position: absolute; inset-inline-start: 12px; top: 50%; width: 10px; height: 5px; border: solid var(--color-action-primary); border-width: 0 0 2px 2px; transform: translateY(-75%) rotate(-45deg); }
+.sigma-admin.sigma-admin .select__option[aria-disabled="true"] { color: var(--color-text-secondary); cursor: not-allowed; }
+.sigma-admin.sigma-admin .select__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin :is(.select__label, .select__id) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__id { color: var(--color-text-secondary); font: 400 var(--text-sm)/1.4 var(--font-mono); }
+.sigma-admin.sigma-admin .select__text .select__id { font-family: var(--font-family); }
+.sigma-admin.sigma-admin .select__meta { flex: none; margin-inline-start: auto; color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 400; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__match { padding: 0; border-radius: 2px; background: var(--color-warning-soft); color: var(--color-text-primary); font-weight: 700; }
+.sigma-admin.sigma-admin .select__custom { margin-top: 4px; border-top: 1px solid var(--color-border-default); border-radius: 0 0 var(--radius-4) var(--radius-4); }
+.sigma-admin.sigma-admin .select__custom::before { content: "+"; position: absolute; inset-inline-start: 12px; font-weight: 600; }
+.sigma-admin.sigma-admin .select__custom .select__label { font-family: var(--font-mono); font-weight: 600; }
+.sigma-admin.sigma-admin .select__empty { padding: 14px; color: var(--color-text-secondary); font-size: var(--text-lg); text-align: center; }
+.sigma-admin.sigma-admin :is(.select__scrim, .select__sheet-head) { display: none; }
+@media (max-width: 600px) {
+	.sigma-admin.sigma-admin .select__scrim { display: block; position: fixed; inset: 0; z-index: 100000; background: rgba(0, 0, 0, 0.55); }
+	.sigma-admin.sigma-admin .select__popover--sheet { position: fixed; inset: auto 0 0; z-index: 100001; display: flex; flex-direction: column; min-width: 0; max-height: 70vh; padding-bottom: env(safe-area-inset-bottom); border: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+	.sigma-admin.sigma-admin .select__sheet-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-sm) 0 var(--space-md); font-size: var(--text-lg); font-weight: 600; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__list { max-height: none; flex: 1; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__search { height: 44px; font-size: 16px; } /* 16px: iOS doesn't zoom in */
+	.sigma-admin.sigma-admin .select__popover--sheet .select__option { height: 44px; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__option--tall { height: 56px; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__group { height: 32px; }
+}
+@media (forced-colors: active) {
+	.sigma-admin.sigma-admin :is(.select__trigger, .select__search) { border-color: ButtonText; }
+	.sigma-admin.sigma-admin .select__popover { border: 1px solid CanvasText; }
+	.sigma-admin.sigma-admin .select__option.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
+	.sigma-admin.sigma-admin .select__option[aria-selected="true"]::before { border-color: CanvasText; }
+	.sigma-admin.sigma-admin .select__match { background: Mark; color: MarkText; }
+	.sigma-admin.sigma-admin .select__chevron { forced-color-adjust: none; background: ButtonText; }
+}
+@media (prefers-reduced-motion: reduce) { .sigma-admin.sigma-admin .select__chevron { transition: none; } }
+/* A provider's key row carries up to three short notes (where to get a key, the constant, the hint): no paragraph gaps. */
+.sigma-admin.sigma-admin .provider .setting__control > p { margin: 0; }
+
+/* Settings → API Providers (§21.10): the rows sit in one bordered box inside the tab. */
+.sigma-admin.sigma-admin .providers__box { border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); }
+/* No overflow: hidden on the box: it would clip the Add provider list. Round the first and last rows instead. */
+.sigma-admin.sigma-admin .providers__box > .providers__list > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list { border-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list { border-top: 0; }
+.sigma-admin.sigma-admin .providers__box .empty-state { padding-block: var(--space-lg); }
+
+/* Sigma → MCP Access (§21.10). */
+.sigma-admin.sigma-admin .page-header__title.cluster { gap: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__switch { align-items: flex-start; }
+.sigma-admin.sigma-admin .mcp__saved { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; color: var(--color-success-text); font-size: var(--text-md); }
+.sigma-admin.sigma-admin .mcp__detected { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-sm); font-size: var(--text-lg); }
+.sigma-admin.sigma-admin .mcp__url { overflow-wrap: anywhere; }
+.sigma-admin.sigma-admin .mcp__list-head { display: flex; align-items: center; gap: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category + .mcp__category { margin-top: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category-head > .panel__chevron { margin-inline-start: auto; align-self: center; }
+.sigma-admin.sigma-admin .mcp__category-sum { font-weight: 400; font-size: var(--text-md); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .mcp__ability-desc code { font-size: 0.92em; }
+.sigma-admin.sigma-admin .mcp__category-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text-heading); }
+.sigma-admin.sigma-admin .mcp__abilities { margin: var(--space-xs) 0 0; padding: 0; list-style: none; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
+.sigma-admin.sigma-admin .mcp__ability { margin: 0; padding: var(--space-sm) var(--space-md); }
+.sigma-admin.sigma-admin .mcp__ability + .mcp__ability { border-top: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin .mcp__ability-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__ability-label { font-weight: 600; font-size: var(--text-lg); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .mcp__ability-name { font-size: var(--text-sm); color: var(--color-text-secondary); background: none; padding: 0; }
+.sigma-admin.sigma-admin .mcp__badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.sigma-admin.sigma-admin .mcp__ability-desc { margin: 4px 0 0; font-size: var(--text-md); color: var(--color-text-secondary); }
+@media (max-width: 600px) { .sigma-admin.sigma-admin .mcp__badges { margin-inline-start: 0; flex-basis: 100%; } }
+
+/* The tab's title and intro: the stack's gap spaces them, not the title's own margin. */
+.sigma-admin.sigma-admin .providers > .stack--tight > .card__section-title { margin: 0; }
+
+/* DSGN #17: a count isn't a status, so no dot. */
+.sigma-admin.sigma-admin .badge--count::before { display: none; }
+/* DSGN #17: the row meta's separator never dangles at the end of a wrapped line on a phone. */
+@media (max-width: 480px) { .sigma-admin.sigma-admin .prow__sep { display: none; } .sigma-admin.sigma-admin .prow__meta { column-gap: var(--space-md); } }
+
+/* An action's result in place (ResultNotice, owner 0.3.0): the wrapper adds no box; an empty live region stays in the
+   accessibility tree (so the next result is announced) but takes no room. */
+.sigma-admin.sigma-admin .result { display: contents; }
+.sigma-admin.sigma-admin .result__slot:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sigma-admin.sigma-admin .providers__result:has(.notice) { padding: 0 var(--space-lg) var(--space-md); }
+/* "Save changes" done: the bar says so with a check for about 3 s, then hides. */
+.sigma-admin.sigma-admin .save-bar__saved { color: var(--color-text-primary); font-weight: 600; }
+/* "Changes saved." sits over the hidden usual content (same height as the bar with buttons), centred in it. */
+.sigma-admin.sigma-admin .save-bar__content { display: contents; }
+.sigma-admin.sigma-admin .save-bar__content--hidden > * { visibility: hidden; }
+/* The status region is there (empty) while the bar has buttons, so "Changes saved." is announced when it fills. */
+.sigma-admin.sigma-admin .save-bar[data-state="dirty"] .save-bar__saved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sigma-admin.sigma-admin .save-bar[data-state="saved"] .save-bar__saved { position: absolute; inset: 0; display: flex; align-items: center; padding: inherit; }
+.sigma-admin.sigma-admin .save-bar__saved .icon { color: var(--color-success); }
+/* Focus after a save (DSGN, 0.3.0): the kit's ring hugs the message, not the whole bar at the window's edges. */
+.sigma-admin.sigma-admin .save-bar__saved:focus { outline: none; }
+.sigma-admin.sigma-admin .save-bar__saved-msg { display: inline-flex; align-items: center; gap: var(--space-sm); padding: 2px 6px; margin-inline-start: -6px; border-radius: var(--radius-sm); }
+.sigma-admin.sigma-admin .save-bar__saved:focus-visible .save-bar__saved-msg { outline: 2px solid var(--color-focus); }
+/* A heading with a count or chip beside it (owner, 0.3.0): one row, centred; the heading's own bottom margin would
+   sit inside the row and lift its text above the chip's centre. */
+.sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) { align-items: center; }
+.sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) > :is(h2, h3, h4) { margin: 0; }
+/* An action's result: the × stays beside the text on a phone too, at the first line. */
+.sigma-admin.sigma-admin .notice[data-result] .app-notice { flex-wrap: nowrap; align-items: flex-start; }
+.sigma-admin.sigma-admin .notice[data-result] .app-notice__text { flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin .notice[data-result] .app-notice__dismiss { margin-block: -4px; }
+/* Owner, 0.3.0: about 8 px between a heading and its description (sidebar cards, page headers), like the sections. */
+.sigma-admin.sigma-admin .card__heading { gap: var(--space-sm); }
+.sigma-admin.sigma-admin .page-header { gap: var(--space-sm); }
+/* Setup: the Sigma lockup above the steps (owner, 0.3.0). The mark at 40 px and the name scaled with it, centred,
+   --space-xl (40 px, owner 0.3.0) above the stepper; it takes the page's top room (40 → 24 px) instead of pushing the card down. */
+.sigma-admin.sigma-admin .onboarding:has(.onboarding__brand) { padding-top: var(--space-lg); }
+.sigma-admin.sigma-admin .onboarding__brand { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); font-size: var(--heading-xl); margin-block-end: calc(var(--space-xl) - var(--gap-section)); } /* + the panel's gap = --space-xl */
+.sigma-admin.sigma-admin .onboarding__brand .brand-mark { width: 40px; height: 40px; }
+/* The Sigma logo in the dark look (owner, 0.3.0). A built-in icon comes as two discs (PHP: the light accent and
+   the dark-scheme accent, at least 3:1 on the dark surfaces); one shows by data-theme, in the PHP frame too, so
+   there is no flash. The harness's own mark (no remyIcon) takes Sigma's teal 20% lighter with a dark mark. */
+.sigma-admin.sigma-admin:not([data-theme="dark"]) .brand-mark--dark,
+.sigma-admin.sigma-admin[data-theme="dark"] .brand-mark--light { display: none; }
+.sigma-admin.sigma-admin[data-theme="dark"] { --sigma-disc: #71b0b1; --sigma-disc-ink: #15171b; }

@@ -31,6 +31,9 @@ final class Remy_Icon {
 	/** Text colours on the brand disc (the widget's own). */
 	private const ON_BRAND = array( '#15171b', '#ffffff' );
 
+	/** The admin's dark surfaces (Alpha --gray-900 canvas, --gray-800 header and cards): the dark disc stands out on both. */
+	private const DARK_SURFACES = array( '#1e1e1e', '#272727' );
+
 	/**
 	 * Shapes read from the asset files, by icon.
 	 *
@@ -61,9 +64,10 @@ final class Remy_Icon {
 	}
 
 	/**
-	 * The Settings header icon (24 px): a built-in on the brand disc, or the round avatar copy.
+	 * The Settings header icon (24 px): a built-in on the brand disc, or the round avatar copy. A built-in has a
+	 * second disc for the admin's dark look (url_dark, on the dark-scheme accent); CSS shows one by data-theme.
 	 *
-	 * @return array{kind: string, url: string}
+	 * @return array{kind: string, url: string, url_dark?: string}
 	 */
 	public static function header_icon(): array {
 		$icon = self::current();
@@ -74,8 +78,9 @@ final class Remy_Icon {
 			);
 		}
 		return array(
-			'kind' => 'builtin',
-			'url'  => self::data_uri( self::disc_svg( $icon ) ),
+			'kind'     => 'builtin',
+			'url'      => self::data_uri( self::disc_svg( $icon ) ),
+			'url_dark' => self::data_uri( self::disc_svg( $icon, 'dark' ) ),
 		);
 	}
 
@@ -118,10 +123,11 @@ final class Remy_Icon {
 	/**
 	 * A built-in on the brand disc, in full colour (24×24).
 	 *
-	 * @param string $icon Built-in icon.
+	 * @param string $icon   Built-in icon.
+	 * @param string $scheme light (the accent) or dark (the dark-scheme accent, for the admin's dark look).
 	 */
-	public static function disc_svg( string $icon ): string {
-		$brand = self::brand();
+	public static function disc_svg( string $icon, string $scheme = 'light' ): string {
+		$brand = 'dark' === $scheme ? self::brand_dark() : self::brand();
 		$on    = self::on_brand( $brand );
 		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="' . $brand . '"/>' . self::mark( $icon, $on, $brand, false ) . '</svg>';
 	}
@@ -132,6 +138,38 @@ final class Remy_Icon {
 	public static function brand(): string {
 		$color = strtolower( (string) Settings::get( 'color_light' ) );
 		return 1 === preg_match( '/^#[0-9a-f]{6}$/', $color ) ? $color : '#1d1d1f';
+	}
+
+	/**
+	 * The disc colour for the admin's dark look (owner, 0.3.0): the dark-scheme accent (`color_dark`, as the chat
+	 * box uses in dark), lightened toward white in 10% steps until it has at least 3:1 on every dark surface.
+	 */
+	public static function brand_dark(): string {
+		$color = strtolower( (string) Settings::get( 'color_dark' ) );
+		$color = 1 === preg_match( '/^#[0-9a-f]{6}$/', $color ) ? $color : '#f5f5f7';
+		for ( $step = 0; $step <= 10; $step++ ) {
+			$mixed = self::mix_white( $color, $step / 10 );
+			$min   = min( array_map( static fn( string $bg ): float => self::ratio( $mixed, $bg ), self::DARK_SURFACES ) );
+			if ( $min >= 3.0 ) {
+				return $mixed;
+			}
+		}
+		return '#ffffff';
+	}
+
+	/**
+	 * A colour mixed with white.
+	 *
+	 * @param string $hex    #rrggbb.
+	 * @param float  $amount 0 (unchanged) to 1 (white).
+	 */
+	private static function mix_white( string $hex, float $amount ): string {
+		$out = '#';
+		for ( $i = 0; $i < 3; $i++ ) {
+			$v    = hexdec( substr( $hex, 1 + 2 * $i, 2 ) );
+			$out .= sprintf( '%02x', (int) round( $v + ( 255 - $v ) * $amount ) );
+		}
+		return $out;
 	}
 
 	/**

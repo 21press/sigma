@@ -41,6 +41,14 @@ createServer( ( req, res ) => {
 			return res.end( readFileSync( file ) );
 		}
 	}
+	// Provider marks (§21), next to build/ as on a real site.
+	if ( p.startsWith( '/assets/providers/' ) ) {
+		const file = normalize( join( pluginRoot, p ) );
+		if ( file.startsWith( join( pluginRoot, 'assets/providers' ) ) && existsSync( file ) ) {
+			res.writeHead( 200, { 'Content-Type': 'image/svg+xml' } );
+			return res.end( readFileSync( file ) );
+		}
+	}
 	if ( p.startsWith( '/build/admin/' ) ) {
 		const file = normalize( join( pluginRoot, p ) );
 		if ( file.startsWith( join( pluginRoot, 'build/admin' ) ) && existsSync( file ) ) {

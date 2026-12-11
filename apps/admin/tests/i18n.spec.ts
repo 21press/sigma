@@ -3,6 +3,7 @@
 // and the chat box gets its strings as SigmaWidget.i18n (SigmaAdmin.widgetI18n in the live preview).
 // ?lang=pseudo brackets every string that goes through __(), so text that bypasses it stands out.
 import { expect, test, type Page } from '@playwright/test';
+import { openPreview } from './preview';
 
 const go = async ( p: Page, query: string ) => {
 	await p.goto( `/?${ query }` );
@@ -23,7 +24,7 @@ test( 'with a translation loaded, the Settings strings change (tabs, the aside c
 	await expect( page.getByText( 'So antwortet der Bot' ) ).toBeVisible();
 	await expect( page.getByRole( 'button', { name: 'Auf Standard zurücksetzen' } ) ).toBeVisible();
 	await expect( page.locator( '#da-instructions-count' ) ).toHaveText( /^[\d,]+ \/ 4,000 Zeichen$/ );
-	await expect( page.getByRole( 'heading', { name: 'Ein Produkt von 21press' } ) ).toBeVisible();
+	await expect( page.getByRole( 'heading', { name: 'Ein Produkt von Team Delta' } ) ).toBeVisible();
 	// Untranslated strings stay English.
 	await expect( page.getByRole( 'heading', { name: 'Identity' } ) ).toBeVisible();
 } );
@@ -38,7 +39,7 @@ test( 'plural forms follow the translation: one and many', async ( { page } ) =>
 test( 'the live preview chat box gets its strings in the site language', async ( { page } ) => {
 	await go( page, 'screen=settings&lang=de#agent' );
 	const host = page.locator( 'sigma-chat' );
-	await expect( host.locator( '#da-panel' ) ).toBeVisible();
+	await openPreview( page );
 	await host.locator( '.da-option--bot' ).click();
 	await expect( host.locator( '#da-q' ) ).toHaveAttribute( 'placeholder', 'Stellen Sie eine Frage' );
 } );
@@ -47,7 +48,7 @@ test( 'every visible Settings string goes through __() (pseudo-translation)', as
 	// Site data and values the plugin doesn't own are not translated: the fixture's post types, team, default
 	// texts shown as placeholders, colours, file names and the like. Inline markup splits a translated sentence
 	// into pieces, so only text nodes with no bracket anywhere in their element's sentence count.
-	const DATA = /^(#[0-9a-f]{3,8}|21press\.com|Posts|Pages|Docs|Integrations|Raj|Maya|admin|Editor|Author|Administrator|Up to date: .*|support@example\.com|https:\/\/.*)$/;
+	const DATA = /^(#[0-9a-f]{3,8}|Posts|Pages|Docs|Integrations|Raj|Maya|admin|Editor|Author|Administrator|Up to date: .*|support@example\.com|https:\/\/.*)$/;
 	for ( const tab of [ 'chat-box', 'agent', 'human', 'setup' ] ) {
 		await go( page, `screen=settings&lang=pseudo#${ tab }` );
 		const left = await page.evaluate( ( dataSource ) => {

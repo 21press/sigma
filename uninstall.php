@@ -54,6 +54,10 @@ if ( ! function_exists( 'sigma_uninstall_site' ) ) :
 		if ( array_intersect_key( $delta_assistant_settings, array_flip( $delta_assistant_secrets ) ) ) {
 			update_option( 'delta_assistant_settings', array_diff_key( $delta_assistant_settings, array_flip( $delta_assistant_secrets ) ) );
 		}
+		// §21: the provider store holds keys too, so it goes with them; its tests, loaded models and lock with it.
+		foreach ( array( 'sigma_providers', 'sigma_provider_tests', 'sigma_providers_lock', 'sigma_models_live' ) as $delta_assistant_option ) {
+			delete_option( $delta_assistant_option );
+		}
 
 		if ( empty( $delta_assistant_settings['delete_on_uninstall'] ) ) {
 			return;
@@ -62,11 +66,10 @@ if ( ! function_exists( 'sigma_uninstall_site' ) ) :
 		// Knowledge base entries (§7.6), with their revisions and meta. Only here: kept data keeps them.
 		foreach ( get_posts(
 			array(
-				'post_type'        => 'da_knowledge',
-				'post_status'      => 'any',
-				'numberposts'      => -1,
-				'fields'           => 'ids',
-				'suppress_filters' => true,
+				'post_type'   => 'da_knowledge',
+				'post_status' => 'any',
+				'numberposts' => -1,
+				'fields'      => 'ids',
 			)
 		) as $delta_assistant_entry ) {
 			wp_delete_post( (int) $delta_assistant_entry, true );

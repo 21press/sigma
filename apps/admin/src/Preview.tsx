@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { post } from './api';
 import type { Settings, SettingsResponse } from './types';
 import { __ } from '@wordpress/i18n';
+import { Icon } from './ui';
 
 type PreviewConfig = Record< string, any >; // eslint-disable-line @typescript-eslint/no-explicit-any -- the widget's /config shape, built here
 type Win = Window & { SigmaWidget?: Record< string, unknown >; __daBooted?: 1 };
@@ -20,6 +21,30 @@ type Win = Window & { SigmaWidget?: Record< string, unknown >; __daBooted?: 1 };
  * local copy, §8.8).
  */
 export const pickedThumbs = new Map< number, string >();
+
+/** The open panel's width (the widget's .da-panel) and the space kept between it and the page content. */
+const PANEL_WIDTH = 380;
+const PANEL_GAP = 16;
+
+/**
+ * Whether the open preview panel fits beside the page content without covering any of it. The content edge is
+ * measured (cards and the side column), so the wp-admin menu, folded or not, is accounted for.
+ */
+export function panelFits( side: 'left' | 'right', offsetX: number ): boolean {
+	const body = document.querySelector< HTMLElement >( '.plugin__body' );
+	if ( ! body ) return false;
+	const boxes = Array.from( body.querySelectorAll< HTMLElement >( '.card, .columns__aside' ) )
+		.map( ( el ) => el.getBoundingClientRect() )
+		.filter( ( r ) => r.width > 0 );
+	if ( ! boxes.length ) {
+		const r = body.getBoundingClientRect();
+		const cs = getComputedStyle( body );
+		boxes.push( new DOMRect( r.left + parseFloat( cs.paddingLeft ), r.top, r.width - parseFloat( cs.paddingLeft ) - parseFloat( cs.paddingRight ), r.height ) );
+	}
+	const offset = Math.max( 0, offsetX );
+	if ( side === 'left' ) return offset + PANEL_WIDTH + PANEL_GAP <= Math.min( ...boxes.map( ( r ) => r.left ) );
+	return document.documentElement.clientWidth - offset - PANEL_WIDTH - PANEL_GAP >= Math.max( ...boxes.map( ( r ) => r.right ) );
+}
 
 /** Whether the preview chat box has drawn its launcher. */
 function launcherDrawn(): boolean {
@@ -162,6 +187,8 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 			teaser: { enabled: false },
 			i18n: window.SigmaAdmin.widgetI18n ?? {}, // The chat box's strings in the site's language (§19.3).
 			preview: config,
+			// The open preview never covers the settings: where it doesn't fit beside them, it starts closed (launcher only).
+			preview_closed: ! panelFits( s.position === 'left' ? 'left' : 'right', s.offset_x ),
 		};
 		// The open panel stops below Sigma's header (wp-admin bar + top bar), so on a short screen it never covers the
 		// header's controls (the light/dark switcher). Set before the widget loads; it inherits into its shadow root.
@@ -214,17 +241,27 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 		};
 	}, [ visible ] );
 
-	if ( ! visible || status === 'ready' ) return null;
+	// A failed preview's card can be closed on a phone (for this page load), where it covers the screen's own
+	// buttons (Add provider on API Providers). Wider screens have room for it; the button shows only below 783px.
+	const [ dismissed, setDismissed ] = useState( false );
+
+	// Above the Settings save bar while it shows (--save-bar-height, §21.11), so it never covers Save on a phone.
+	if ( ! visible || status === 'ready' || dismissed ) return null;
 	const side = s.position === 'left' ? 'left' : 'right';
 	return (
-		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `${ Math.max( 0, s.offset_y ) }px` } } role="status">
+		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `calc(${ Math.max( 0, s.offset_y ) }px + var(--save-bar-height, 0px))` } } role="status">
 			{ status === 'loading' ? (
 				<>
 					<span className="spinner spinner--sm" aria-hidden="true" />
 					{ __( 'Loading preview…', 'sigma' ) }
 				</>
 			) : (
-				__( 'The chat box preview couldn\'t load. The settings still work; reload the page to try again.', 'sigma' )
+				<>
+					<span>{ __( 'The chat box preview couldn\'t load. The settings still work; reload the page to try again.', 'sigma' ) }</span>
+					<button type="button" className="preview-loading__close" aria-label={ __( 'Close the preview message', 'sigma' ) } onClick={ () => setDismissed( true ) }>
+						<Icon name="x" />
+					</button>
+				</>
 			) }
 		</div>
 	);

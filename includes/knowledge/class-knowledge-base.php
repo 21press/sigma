@@ -405,7 +405,7 @@ final class Knowledge_Base {
 					'modified' => 'DESC',
 					'ID'       => 'DESC',
 				),
-				'suppress_filters' => true,
+				'suppress_filters' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- An internal post type: other plugins' query filters (multilingual, membership) must not hide entries from the admin list.
 			)
 		);
 		return array(
@@ -443,13 +443,12 @@ final class Knowledge_Base {
 		return array_values(
 			get_posts(
 				array(
-					'post_type'        => self::POST_TYPE,
-					'post_status'      => 'publish',
-					'numberposts'      => -1,
-					'orderby'          => 'ID',
-					'order'            => 'ASC',
-					'suppress_filters' => true,
-					'no_found_rows'    => true,
+					'post_type'     => self::POST_TYPE,
+					'post_status'   => 'publish',
+					'numberposts'   => -1,
+					'orderby'       => 'ID',
+					'order'         => 'ASC',
+					'no_found_rows' => true,
 				)
 			)
 		);
@@ -470,13 +469,12 @@ final class Knowledge_Base {
 	public static function titles(): array {
 		$posts = get_posts(
 			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => array( 'publish', 'draft' ),
-				'numberposts'      => -1,
-				'orderby'          => 'title',
-				'order'            => 'ASC',
-				'suppress_filters' => true,
-				'no_found_rows'    => true,
+				'post_type'     => self::POST_TYPE,
+				'post_status'   => array( 'publish', 'draft' ),
+				'numberposts'   => -1,
+				'orderby'       => 'title',
+				'order'         => 'ASC',
+				'no_found_rows' => true,
 			)
 		);
 		return array_map(

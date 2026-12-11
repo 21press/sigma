@@ -147,8 +147,9 @@ const ICONS_REST = SVG('i-open', 'M6 9.5l6 6 6-6', '1.75') + '<span class="da-sp
 				// Swap the launcher icon (Remy's icon, §8.8): bundled marks, or the uploaded image by src.
 				launcher.querySelector('.i-chat')?.replaceWith(launcherIcon(boot, c.brand?.launcher_icon || 'assistant', c.bot_avatar_url || ''));
 			});
-			// On a phone the open panel is full-screen and would cover the settings: there it opens from the launcher.
-			if (!matchMedia('(max-width: 639.98px)').matches) void openPanel(true);
+			// It opens by itself only where it covers nothing: not on a phone (full-screen panel), and not when the settings
+			// screen says the panel would cover its content (preview_closed). There it opens from the launcher.
+			if (!matchMedia('(max-width: 639.98px)').matches && !boot.preview_closed) void openPanel(true);
 			return;
 		}
 

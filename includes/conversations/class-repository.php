@@ -344,6 +344,50 @@ final class Repository {
 	}
 
 	/**
+	 * Delete conversations by id with their messages and their per-conversation rate counters
+	 * (sigma/delete-conversations, §20.3).
+	 *
+	 * @param int[] $ids Conversation ids.
+	 * @return array{deleted: list<int>, missing: list<int>}
+	 */
+	public function delete_with_counters( array $ids ): array {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		if ( ! $ids ) {
+			return array(
+				'deleted' => array(),
+				'missing' => array(),
+			);
+		}
+		$in    = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$rows  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, uuid FROM ' . Schema::conversations() . " WHERE id IN ({$in})", $ids ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in is a list of %d.
+		$found = array_map( 'intval', array_column( $rows, 'id' ) );
+		if ( $found ) {
+			$this->delete( $found );
+			foreach ( array_column( $rows, 'uuid' ) as $uuid ) {
+				foreach ( array( 'ask_hour', 'ask_day' ) as $limit ) {
+					self::counter_delete( 'rl:' . $limit . ':c:' . strtolower( (string) $uuid ) ); // Rate_Limiter's bucket for a conversation key.
+				}
+			}
+		}
+		sort( $found );
+		return array(
+			'deleted' => $found,
+			'missing' => array_values( array_diff( $ids, $found ) ),
+		);
+	}
+
+	/**
+	 * How many messages a conversation has.
+	 *
+	 * @param int $conversation_id Conversation id.
+	 */
+	public function count_messages( int $conversation_id ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::messages() . ' WHERE conversation_id = %d', $conversation_id ) );
+	}
+
+	/**
 	 * Ids of conversations whose last activity is older than a time (retention purge).
 	 *
 	 * @param string $before GMT time.

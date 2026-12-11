@@ -19,7 +19,8 @@ const table = ( p: Page ) => p.locator( '.list-table__table' );
 const row = ( p: Page, title: string ) => table( p ).locator( 'tr', { has: p.getByRole( 'link', { name: title, exact: true } ) } );
 const drawer = ( p: Page ) => p.getByRole( 'dialog' );
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
-const toast = ( p: Page ) => p.locator( '.toast' );
+/** A page-level result (owner, 0.3.0): in the notice area at the top of the page, not a floating notice. */
+const notice = ( p: Page ) => p.locator( '#da-knowledge-result [data-result]' );
 const titles = ( p: Page ) => table( p ).locator( '.list-table__primary' ).allTextContents();
 const md = ( name: string, text: string ) => ( { name, mimeType: 'text/markdown', buffer: Buffer.from( text, 'utf8' ) } );
 
@@ -90,7 +91,7 @@ test( 'Add entry: checks the fields, then adds an active entry; off keeps it a d
 	await d.getByLabel( 'Content' ).fill( 'Mon–Fri 9:00–17:00 CET.' );
 	await d.getByRole( 'button', { name: 'Add entry' } ).click();
 	await expect( d ).toHaveCount( 0 );
-	await expect( toast( page ) ).toContainText( '“Opening hours” added.' );
+	await expect( notice( page ) ).toContainText( '“Opening hours” added.' );
 	await expect( row( page, 'Opening hours' ).locator( '.badge' ) ).toHaveText( 'Active' );
 	const post = ( await calls( page ) ).find( ( c ) => c.method === 'POST' && c.path.endsWith( '/admin/knowledge' ) );
 	expect( post?.data ).toEqual( { title: 'Opening hours', content: 'Mon–Fri 9:00–17:00 CET.', status: 'active' } );
@@ -100,7 +101,7 @@ test( 'Add entry: checks the fields, then adds an active entry; off keeps it a d
 	await drawer( page ).getByLabel( 'Content' ).fill( 'Closed 24–26 December.' );
 	await drawer( page ).getByText( 'The agent uses this entry' ).click();
 	await drawer( page ).getByRole( 'button', { name: 'Add entry' } ).click();
-	await expect( toast( page ) ).toContainText( '“Holiday closures” added as a draft.' );
+	await expect( notice( page ) ).toContainText( '“Holiday closures” added as a draft.' );
 	await expect( row( page, 'Holiday closures' ).locator( '.badge' ) ).toHaveText( 'Draft' );
 } );
 
@@ -137,7 +138,7 @@ test( 'Edit entry: loads the text, saves title, content and status; Escape close
 	await d.getByText( 'The agent uses this entry' ).click();
 	await d.getByRole( 'button', { name: 'Save' } ).click();
 	await expect( d ).toHaveCount( 0 );
-	await expect( toast( page ) ).toContainText( '“Pricing” saved.' );
+	await expect( notice( page ) ).toContainText( '“Pricing” saved.' );
 	await expect( row( page, 'Pricing' ).locator( '.badge' ) ).toHaveText( 'Draft' );
 	const putCall = ( await calls( page ) ).find( ( c ) => c.method === 'PUT' );
 	expect( putCall?.data ).toEqual( { title: 'Pricing', content: 'Unlimited: 199 EUR.', status: 'draft' } );
@@ -190,7 +191,12 @@ test( 'row actions: Move to draft and Make active update the row and the counts'
 	await open( page );
 	await row( page, 'Refund policy' ).hover(); // row actions show on hover or focus, as in wp-admin
 	await row( page, 'Refund policy' ).getByRole( 'link', { name: 'Move to draft: Refund policy' } ).click();
-	await expect( toast( page ) ).toContainText( '“Refund policy” moved to draft.' );
+	await expect( notice( page ) ).toContainText( '“Refund policy” moved to draft.' );
+	// At the top of the page, above the Knowledge card, in view; no floating notice anywhere.
+	const top = ( await notice( page ).boundingBox() )!;
+	expect( top.y + top.height ).toBeLessThanOrEqual( ( await page.locator( 'section.card' ).first().boundingBox() )!.y );
+	await expect( notice( page ) ).toBeInViewport();
+	await expect( page.locator( '.toast' ) ).toHaveCount( 0 );
 	await expect( row( page, 'Refund policy' ).locator( '.badge' ) ).toHaveText( 'Draft' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (2)' );
 	await row( page, 'Shipping times' ).hover();
@@ -211,7 +217,7 @@ test( 'Delete: confirm modal as drawn; Cancel keeps it, Delete removes it @mobil
 	await row( page, 'Shipping times' ).hover();
 	await row( page, 'Shipping times' ).getByRole( 'link', { name: 'Delete Shipping times' } ).click();
 	await page.getByRole( 'dialog' ).getByRole( 'button', { name: 'Delete' } ).click();
-	await expect( toast( page ) ).toContainText( '“Shipping times” deleted.' );
+	await expect( notice( page ) ).toContainText( '“Shipping times” deleted.' );
 	await expect( row( page, 'Shipping times' ) ).toHaveCount( 0 );
 	await expect( page.locator( '.views' ) ).toContainText( 'All (5)' );
 } );
@@ -224,14 +230,14 @@ test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply ne
 	await page.getByRole( 'checkbox', { name: 'Select Shipping times' } ).check();
 	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'activate' );
 	await apply.click();
-	await expect( toast( page ) ).toContainText( '2 entries made active.' );
+	await expect( notice( page ) ).toContainText( '2 entries made active.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (5)' );
 	expect( ( await calls( page ) ).find( ( c ) => c.path.endsWith( '/bulk' ) )?.data.action ).toBe( 'activate' );
 	// Select all → Move to draft.
 	await page.getByRole( 'checkbox', { name: 'Select all' } ).check();
 	await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( 'draft' );
 	await apply.click();
-	await expect( toast( page ) ).toContainText( '6 entries moved to draft.' );
+	await expect( notice( page ) ).toContainText( '6 entries moved to draft.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'Active (0)' );
 	await expect( page.locator( '.knowledge__footer' ) ).toHaveText( 'The agent uses no entries yet. Make one active to use it.' );
 	// Delete two, confirmed.
@@ -242,7 +248,7 @@ test( 'bulk actions: Make active, Move to draft, Delete (with confirm); Apply ne
 	const m = page.getByRole( 'dialog', { name: 'Delete 2 entries?' } );
 	await expect( m ).toContainText( 'The agent stops using them at once.' );
 	await m.getByRole( 'button', { name: 'Delete' } ).click();
-	await expect( toast( page ) ).toContainText( '2 entries deleted.' );
+	await expect( notice( page ) ).toContainText( '2 entries deleted.' );
 	await expect( page.locator( '.views' ) ).toContainText( 'All (4)' );
 } );
 
@@ -271,7 +277,7 @@ test( 'Import: titles from # or the name, replaces warned, wrong type / too big 
 	await shot( page, 'import' );
 	await d.getByRole( 'button', { name: 'Import 3 files' } ).click();
 	await expect( d ).toHaveCount( 0 );
-	await expect( toast( page ) ).toContainText( 'Imported 3 files: 2 new, 1 replaced.' );
+	await expect( notice( page ) ).toContainText( 'Imported 3 files: 2 new, 1 replaced.' );
 	await expect( row( page, 'Opening hours' ).locator( '.badge' ) ).toHaveText( 'Draft' );
 	await expect( row( page, 'Pricing and licences' ).locator( '.badge' ) ).toHaveText( 'Active' ); // a replaced entry keeps its status
 	const imp = ( await calls( page ) ).find( ( c ) => c.path.endsWith( '/import' ) )!;
@@ -289,7 +295,7 @@ test( 'Import: unchecking a file leaves it out; two files with one title keep th
 	await d.getByRole( 'checkbox', { name: /^Contact/ } ).uncheck();
 	await d.getByText( 'Make new entries active' ).click();
 	await d.getByRole( 'button', { name: 'Import 1 file' } ).click();
-	await expect( toast( page ) ).toContainText( 'Imported 1 file: 1 new.' );
+	await expect( notice( page ) ).toContainText( 'Imported 1 file: 1 new.' );
 	await expect( row( page, 'FAQ' ).locator( '.badge' ) ).toHaveText( 'Active' );
 	await expect( row( page, 'Contact' ) ).toHaveCount( 0 );
 } );
@@ -301,7 +307,7 @@ test( 'Import: a file the server refuses keeps the drawer open with the reason; 
 	await d.locator( 'input[type=file]' ).setInputFiles( [ md( 'good.md', '# Good\n\nFine.' ), md( 'server-refuses.md', '# Odd\n\nHmm.' ) ] );
 	await d.getByRole( 'button', { name: 'Import 2 files' } ).click();
 	await expect( d.locator( '.notice--danger' ) ).toHaveText( 'Not imported: server-refuses.md (not UTF-8 text).' );
-	await expect( toast( page ) ).toContainText( 'Imported 1 file: 1 new.' );
+	await expect( notice( page ) ).toContainText( 'Imported 1 file: 1 new.' );
 	await expect( row( page, 'Good' ) ).toHaveCount( 1 );
 } );
 

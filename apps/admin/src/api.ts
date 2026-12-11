@@ -70,3 +70,12 @@ export function adminPage( page: string, extra: Record< string, string | number 
 	const q = new URLSearchParams( { page, ...Object.fromEntries( Object.entries( extra ).map( ( [ k, v ] ) => [ k, String( v ) ] ) ) } );
 	return `${ php }?${ q.toString() }`;
 }
+
+/** Settings → API Providers (plan §21.10), with an optional query: `add=1` opens the Add list, `provider=<id>` that row. */
+export const providersUrl = ( extra: Record< string, string | number > = {} ) => `${ adminPage( 'sigma', extra ) }#api-providers`;
+
+/** Sigma → MCP Access (plan §21.10). */
+export const mcpUrl = () => adminPage( 'sigma-mcp' );
+
+/** Settings → AI agent, where the agent picks its provider. */
+export const agentUrl = () => `${ adminPage( 'sigma' ) }#agent`;

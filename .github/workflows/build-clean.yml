@@ -1,0 +1,39 @@
+name: Build leaves the tree clean
+# `npm run build` regenerates committed files: languages/sigma.pot and includes/class-widget-strings.php.
+# If a change forgets to commit them (a moved string line shifts the pot's `#:` references), this fails
+# and shows the diff. Fix: run `npm run build` and commit what it changed.
+on:
+  push:
+    branches: [ main, 'release-v*' ]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build-clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # WP-CLI makes the pot. Pinned: its version is written into the pot header (X-Generator).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli:2.10.0
+      - run: wp --version && wp i18n --help > /dev/null
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      # The build skips the pot when WP-CLI is missing; make sure it really ran here.
+      - run: npm run i18n:pot
+      - name: No tracked or new file changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::npm run build changed files. Run it locally and commit the result."
+            git status --short
+            git --no-pager diff --stat
+            git --no-pager diff | head -200
+            exit 1
+          fi
+          echo "The build left the tree clean."

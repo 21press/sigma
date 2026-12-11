@@ -165,6 +165,34 @@ final class Remy_Icon_Test extends Integration_Test_Case {
 		}
 	}
 
+	public function test_a_built_in_has_a_dark_look_disc_on_the_dark_accent_with_3_to_1_on_the_dark_surfaces(): void {
+		// Default accents: light #1d1d1f, dark #f5f5f7 (owner, 0.3.0: the dark look uses the dark-scheme accent).
+		$icon = Remy_Icon::header_icon();
+		$this->assertSame( 'builtin', $icon['kind'] );
+		$light = (string) base64_decode( substr( $icon['url'], 26 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		$dark  = (string) base64_decode( substr( (string) $icon['url_dark'], 26 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		$this->assertStringContainsString( 'fill="#1d1d1f"', $light, 'light: unchanged' );
+		$this->assertStringContainsString( 'fill="#f5f5f7"', $dark, 'dark: the dark-scheme accent' );
+		$this->assertStringContainsString( '#15171b', $dark, 'dark: the mark that contrasts more' );
+		$this->assertStringContainsString( self::path_of( 'assistant' ), $dark );
+		// A dark-scheme accent too dark for the dark surfaces is lightened toward white until 3:1 on both.
+		foreach ( array( '#1d1d1f', '#26292a', '#0057b8', '#4e9c9e', '#f5f5f7' ) as $accent ) {
+			$this->settings( array( 'color_dark' => $accent ) );
+			$disc = Remy_Icon::brand_dark();
+			foreach ( array( '#1e1e1e', '#272727' ) as $surface ) {
+				$this->assertGreaterThanOrEqual( 3.0, Remy_Icon::ratio( $disc, $surface ), "{$accent} → {$disc} on {$surface}" );
+			}
+			$this->assertGreaterThanOrEqual( 3.0, Remy_Icon::ratio( $disc, Remy_Icon::on_brand( $disc ) ), "{$disc}: mark contrast" );
+		}
+		$this->settings( array( 'color_dark' => '#f5f5f7' ) );
+		$this->assertSame( '#f5f5f7', Remy_Icon::brand_dark(), 'a light accent is used as it is' );
+		// The PHP frame has both discs, so the right one shows on the first paint in either look.
+		$frame = Admin_Page::skeleton( 'settings' );
+		$this->assertStringContainsString( 'brand-mark--light', $frame );
+		$this->assertStringContainsString( 'brand-mark--dark', $frame );
+		$this->assertSame( 2, substr_count( $frame, 'alt=""' ) );
+	}
+
 	public function test_the_018_migration_turns_an_uploaded_avatar_into_the_image_icon(): void {
 		$stored                  = (array) get_option( Settings::OPTION );
 		$stored['bot_avatar']    = $this->image();

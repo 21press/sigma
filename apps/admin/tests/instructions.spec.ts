@@ -2,6 +2,7 @@
 // read-only system rules, and the live preview's "Try with real AI" switch. The built admin.js and widget.js run
 // against the in-memory mock (dev/mock-api.ts). DA_SHOTS=<dir> also saves screenshots.
 import { expect, test, type Page } from '@playwright/test';
+import { openPreview } from './preview';
 import { mkdirSync } from 'node:fs';
 
 const shots = process.env.DA_SHOTS;
@@ -22,20 +23,6 @@ const group = ( p: Page ) => p.locator( '.instructions' );
 const badge = ( p: Page ) => group( p ).locator( '.instructions__head .badge' );
 const calls = ( p: Page ) => p.evaluate( () => ( window as any ).__kbCalls as { method: string; path: string; data?: any }[] );
 const saveBtn = ( p: Page ) => p.getByRole( 'button', { name: 'Save changes' } );
-/** The live preview's chat: on desktop it opens by itself shortly after load (wait for it: clicking the launcher
- *  meanwhile would close it again); on phones it opens from the launcher. */
-const openPreview = async ( p: Page ) => {
-	if ( ! test.info().project.use.isMobile ) {
-		await expect( p.locator( '#da-panel' ) ).toBeVisible( { timeout: 15000 } );
-		return;
-	}
-	// Under a full parallel run, mobile WebKit sometimes leaves the first tap without an open panel (seen 1 in 3 runs,
-	// never alone). Tap again once; the cause is followed up on a real iPhone in the accessibility pass.
-	await expect( async () => {
-		if ( ! ( await p.locator( '#da-panel' ).isVisible() ) ) await p.locator( 'sigma-chat .da-launcher' ).click();
-		await expect( p.locator( '#da-panel' ) ).toBeVisible( { timeout: 5000 } );
-	} ).toPass( { timeout: 20000 } );
-};
 
 test( 'shows the default text, a "Default" badge, placeholder help and the counter @mobile', async ( { page } ) => {
 	await open( page );
@@ -207,17 +194,12 @@ test( 'phone width: the section fits, the counter and Reset stay visible @mobile
 	await shot( page, 'phone' );
 } );
 
-test( 'the live preview opens by itself on desktop, but not on phones, where it would cover the settings @mobile', async ( { page, isMobile } ) => {
+test( 'the live preview opens from the launcher where it would cover the settings (phones, and desktops too narrow for both) @mobile', async ( { page } ) => {
 	await open( page );
-	await expect( page.locator( 'sigma-chat .da-launcher' ) ).toBeAttached();
+	await expect( page.locator( 'sigma-chat .da-launcher' ) ).toBeVisible();
 	await page.waitForTimeout( 800 );
-	if ( isMobile ) {
-		await expect( page.locator( '#da-panel' ) ).toBeHidden();
-		await expect( page.locator( 'sigma-chat .da-launcher' ) ).toBeVisible();
-		await box( page ).click(); // the settings are reachable
-		await page.locator( 'sigma-chat .da-launcher' ).click();
-		await expect( page.locator( '#da-panel' ) ).toBeVisible();
-	} else {
-		await expect( page.locator( '#da-panel' ) ).toBeVisible();
-	}
+	await expect( page.locator( '#da-panel' ) ).toBeHidden();
+	await box( page ).click(); // the settings are reachable
+	await page.locator( 'sigma-chat .da-launcher' ).click();
+	await expect( page.locator( '#da-panel' ) ).toBeVisible();
 } );

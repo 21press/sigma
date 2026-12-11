@@ -113,7 +113,12 @@
     },
     {
      "id": "claude-opus-5-5",
-     "label": "Claude Opus 5.5: most capable",
+     "label": "Claude Opus 5.5: advanced",
+     "default": false
+    },
+    {
+     "id": "claude-fable-5-2",
+     "label": "Claude Fable 5.2: most capable, highest cost",
      "default": false
     }
    ],

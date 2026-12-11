@@ -49,9 +49,14 @@ final class Settings {
 			'admins_only'          => true,
 			'ai_enabled'           => true,
 			'human_enabled'        => true,
-			'provider'             => 'anthropic',
+			'provider'             => 'anthropic', // The 0.2.5 choice, kept for a downgrade (§21.3): anthropic|openai|mock only.
 			'anthropic_model'      => 'claude-haiku-5-5',
 			'openai_model'         => 'gpt-6-luna',
+			// §21.3: the agent's provider (any provider id, or mock on local sites) and its models.
+			'agent_provider'       => '',
+			'google_model'         => 'gemini-3.5-flash-lite',
+			'provider_models'      => array(),
+			'choice_rev'           => 0, // 1 once agent_provider holds the choice; before that, `provider` does.
 			'sources'              => array(),
 			'context_budget'       => 90000,
 			'retrieval_budget'     => 25000,
@@ -115,6 +120,265 @@ final class Settings {
 			'turnstile_secret_enc' => '',
 			'turnstile_last4'      => '',
 			'turnstile_appearance' => 'auto',
+			// §20.2: WordPress abilities for AI agents (0.3.0), on by default. SIGMA_ABILITIES overrides it;
+			// agents can never change it through an ability.
+			'abilities_enabled'    => true,
+		);
+	}
+
+	/** Sections of the settings schema, in screen order (§20.2). */
+	public const SECTIONS = array( 'chat_box', 'ai', 'human', 'mail', 'security', 'mcp' );
+
+	/** Write-only secrets: the name agents and the admin use => the stored fields behind it (§20.1). */
+	public const SECRETS = array(
+		'anthropic_key'    => array( 'anthropic_key_enc', 'anthropic_key_last4' ),
+		'openai_key'       => array( 'openai_key_enc', 'openai_key_last4' ),
+		'smtp_password'    => array( 'smtp_password_enc' ),
+		'turnstile_secret' => array( 'turnstile_secret_enc', 'turnstile_last4' ),
+	);
+
+	/** Settings no ability may change, so an agent can't switch its own access back on (§20.2). */
+	public const AGENT_LOCKED = array( 'abilities_enabled' );
+
+	/**
+	 * Every setting described once (§20.2): type, constraints, section, label, and whether it is a
+	 * write-only secret or a stored field behind one. It drives the abilities' input and output schemas;
+	 * a unit test pins it against defaults() and sanitize(), so a new setting can't go unexposed.
+	 *
+	 * Kinds: `setting` (readable and writable), `secret` (write-only through sigma/set-secret, read as
+	 * status), `internal` (the encrypted value or last 4 characters of a secret; never exposed).
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function schema(): array {
+		$hex      = '^#[0-9a-fA-F]{6}$';
+		$hex_or   = '^(#[0-9a-fA-F]{6})?$';
+		$defaults = self::defaults();
+		$fields   = array(
+			// Chat box.
+			'enabled'              => array( 'chat_box', 'boolean', __( 'Show the chat box', 'sigma' ) ),
+			'admins_only'          => array( 'chat_box', 'boolean', __( 'Show to admins only', 'sigma' ) ),
+			'brand_name'           => array( 'chat_box', 'string', __( 'Name in the chat box header (empty: the site title)', 'sigma' ), array( 'maxLength' => 32 ) ),
+			'logo_url'             => array( 'chat_box', 'string', __( 'Logo URL (empty: none)', 'sigma' ) ),
+			'color_light'          => array( 'chat_box', 'string', __( 'Accent colour, light scheme', 'sigma' ), array( 'pattern' => $hex ) ),
+			'color_dark'           => array( 'chat_box', 'string', __( 'Accent colour, dark scheme', 'sigma' ), array( 'pattern' => $hex ) ),
+			'color_bg_light'       => array( 'chat_box', 'string', __( 'Panel background, light (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_bg_dark'        => array( 'chat_box', 'string', __( 'Panel background, dark (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_text_light'     => array( 'chat_box', 'string', __( 'Panel text, light (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'color_text_dark'      => array( 'chat_box', 'string', __( 'Panel text, dark (empty: default)', 'sigma' ), array( 'pattern' => $hex_or ) ),
+			'launcher_icon'        => array( 'chat_box', 'string', __( 'Launcher icon (image: the bot avatar)', 'sigma' ), array( 'enum' => array( 'assistant', 'remy', 'chat', 'sparkles', 'help', 'image' ) ) ),
+			'scheme'               => array( 'chat_box', 'string', __( 'Colour scheme', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
+			'position'             => array( 'chat_box', 'string', __( 'Position', 'sigma' ), array( 'enum' => array( 'right', 'left' ) ) ),
+			'offset_x'             => array(
+				'chat_box',
+				'integer',
+				__( 'Offset from the side, px', 'sigma' ),
+				array(
+					'minimum' => 0,
+					'maximum' => 200,
+				),
+			),
+			'offset_y'             => array(
+				'chat_box',
+				'integer',
+				__( 'Offset from the bottom, px', 'sigma' ),
+				array(
+					'minimum' => 0,
+					'maximum' => 200,
+				),
+			),
+			'font'                 => array( 'chat_box', 'string', __( 'Font', 'sigma' ), array( 'enum' => array( 'inherit', 'system' ) ) ),
+			'launcher_pulse'       => array( 'chat_box', 'boolean', __( 'Pulse the launcher', 'sigma' ) ),
+			'teaser_enabled'       => array( 'chat_box', 'boolean', __( 'Show a teaser', 'sigma' ) ),
+			'teaser_text'          => array( 'chat_box', 'string', __( 'Teaser text (empty: default)', 'sigma' ) ),
+			'greeting'             => array( 'chat_box', 'string', __( 'Greeting (empty: default)', 'sigma' ) ),
+			'intro'                => array( 'chat_box', 'string', __( 'Intro (empty: default)', 'sigma' ) ),
+			'retention_days'       => array(
+				'chat_box',
+				'integer',
+				__( 'Keep chats for, days', 'sigma' ),
+				array(
+					'minimum' => 1,
+					'maximum' => 3650,
+				),
+			),
+			'privacy_url'          => array( 'chat_box', 'string', __( 'Privacy page URL (empty: the site privacy policy)', 'sigma' ) ),
+			'delete_on_uninstall'  => array( 'chat_box', 'boolean', __( 'Delete chats and settings when the plugin is deleted', 'sigma' ) ),
+			// AI agent.
+			'ai_enabled'           => array( 'ai', 'boolean', __( 'Answer with AI', 'sigma' ) ),
+			'bot_name'             => array( 'ai', 'string', __( 'Bot name (empty: Sigma)', 'sigma' ), array( 'maxLength' => 30 ) ),
+			'bot_avatar'           => array( 'ai', 'integer', __( 'Bot avatar: a Media Library image id (0: default icon)', 'sigma' ), array( 'minimum' => 0 ) ),
+			'voice_input'          => array( 'ai', 'boolean', __( 'Let visitors dictate their question', 'sigma' ) ),
+			'agent_provider'       => array( 'ai', 'string', __( 'The AI agent\'s provider: a provider id that is set up in API Providers (see sigma/list-providers), or mock on local sites', 'sigma' ) ),
+			'provider'             => array( 'ai', 'string', __( 'Old name for agent_provider (anthropic, openai or mock), kept for 0.2.5 compatibility', 'sigma' ), array( 'enum' => self::PROVIDERS ) ),
+			'anthropic_model'      => array( 'ai', 'string', __( 'Anthropic model (see sigma/list-models)', 'sigma' ) ),
+			'openai_model'         => array( 'ai', 'string', __( 'OpenAI model (see sigma/list-models)', 'sigma' ) ),
+			'google_model'         => array( 'ai', 'string', __( 'Google Gemini model (see sigma/list-models)', 'sigma' ) ),
+			'provider_models'      => array( 'ai', 'object', __( 'Model per OpenAI-compatible provider, { provider id: model id }; a given id replaces its model, an empty model removes it', 'sigma' ), array( 'additionalProperties' => array( 'type' => 'string' ) ) ),
+			'choice_rev'           => array( 'ai', 'internal', __( 'Whether agent_provider holds the choice (set by the 0.3.0 migration)', 'sigma' ) ),
+			'sources'              => array( 'ai', 'array', __( 'Post types to answer from, besides the knowledge base', 'sigma' ), array( 'items' => array( 'type' => 'string' ) ) ),
+			'context_budget'       => array(
+				'ai',
+				'integer',
+				__( 'Context budget, tokens', 'sigma' ),
+				array(
+					'minimum' => 1000,
+					'maximum' => 100000,
+				),
+			),
+			'retrieval_budget'     => array(
+				'ai',
+				'integer',
+				__( 'Retrieval budget, tokens', 'sigma' ),
+				array(
+					'minimum' => 5000,
+					'maximum' => 40000,
+				),
+			),
+			'instructions'         => array( 'ai', 'string', __( 'Instructions (empty: the default)', 'sigma' ), array( 'maxLength' => self::INSTRUCTIONS_MAX ) ),
+			'bot_card_title'       => array( 'ai', 'string', __( 'Home card title (empty: default)', 'sigma' ) ),
+			'bot_card_text'        => array( 'ai', 'string', __( 'Home card text (empty: default)', 'sigma' ) ),
+			'bot_intro'            => array( 'ai', 'string', __( 'Intro message (empty: default)', 'sigma' ) ),
+			'continue_card_title'  => array( 'ai', 'string', __( '"Continue" title (empty: default)', 'sigma' ) ),
+			'privacy_text_ai'      => array( 'ai', 'string', __( 'Privacy line (empty: default)', 'sigma' ) ),
+			'pricing_url'          => array( 'ai', 'string', __( 'Pricing page URL (empty: none)', 'sigma' ) ),
+			'anthropic_key'        => array( 'ai', 'secret', __( 'Anthropic API key', 'sigma' ) ),
+			'openai_key'           => array( 'ai', 'secret', __( 'OpenAI API key', 'sigma' ) ),
+			// Human support.
+			'human_enabled'        => array( 'human', 'boolean', __( 'Let visitors reach the team', 'sigma' ) ),
+			'support_email'        => array( 'human', 'string', __( 'Send handoffs to (empty: the site admin email)', 'sigma' ) ),
+			'human_card_title'     => array( 'human', 'string', __( 'Home card title (empty: default)', 'sigma' ) ),
+			'human_reply_text'     => array( 'human', 'string', __( 'Home card text (empty: default)', 'sigma' ) ),
+			'continue_human_title' => array( 'human', 'string', __( '"Continue" title (empty: default)', 'sigma' ) ),
+			'privacy_text_human'   => array( 'human', 'string', __( 'Privacy line (empty: default)', 'sigma' ) ),
+			'team'                 => array(
+				'human',
+				'array',
+				__( 'Team: user ids of Authors and above, in order', 'sigma' ),
+				array(
+					'items'    => array( 'type' => 'integer' ),
+					'maxItems' => 50,
+				),
+			),
+			'team_avatars'         => array( 'human', 'boolean', __( 'Show team avatars', 'sigma' ) ),
+			// Mail.
+			'mail_transport'       => array( 'mail', 'string', __( 'Send with', 'sigma' ), array( 'enum' => array( 'php', 'smtp' ) ) ),
+			'smtp_host'            => array( 'mail', 'string', __( 'SMTP host', 'sigma' ) ),
+			'smtp_port'            => array(
+				'mail',
+				'integer',
+				__( 'SMTP port', 'sigma' ),
+				array(
+					'minimum' => 1,
+					'maximum' => 65535,
+				),
+			),
+			'smtp_encryption'      => array( 'mail', 'string', __( 'SMTP encryption', 'sigma' ), array( 'enum' => array( 'none', 'ssl', 'starttls' ) ) ),
+			'smtp_auth'            => array( 'mail', 'boolean', __( 'SMTP authentication', 'sigma' ) ),
+			'smtp_username'        => array( 'mail', 'string', __( 'SMTP username', 'sigma' ) ),
+			'mail_from_email'      => array( 'mail', 'string', __( 'From email', 'sigma' ) ),
+			'mail_from_name'       => array( 'mail', 'string', __( 'From name', 'sigma' ) ),
+			'smtp_password'        => array( 'mail', 'secret', __( 'SMTP password', 'sigma' ) ),
+			// Security.
+			'ip_source'            => array( 'security', 'string', __( 'Visitor IP from', 'sigma' ), array( 'enum' => array( 'auto', 'remote_addr', 'cloudflare' ) ) ),
+			'turnstile_enabled'    => array( 'security', 'boolean', __( 'Protect the handoff form with Cloudflare Turnstile (test the keys first)', 'sigma' ) ),
+			'turnstile_site_key'   => array( 'security', 'string', __( 'Turnstile site key', 'sigma' ) ),
+			'turnstile_appearance' => array( 'security', 'string', __( 'Turnstile appearance', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
+			'turnstile_secret'     => array( 'security', 'secret', __( 'Turnstile secret key', 'sigma' ) ),
+			// MCP Access (Sigma → MCP Access).
+			'abilities_enabled'    => array( 'mcp', 'boolean', __( 'Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)', 'sigma' ) ),
+		);
+		$out = array();
+		foreach ( $fields as $key => $field ) {
+			[ $section, $type, $label ] = $field;
+			$extra                      = $field[3] ?? array();
+			if ( isset( self::TEXTS[ $key ] ) ) {
+				$extra['maxLength'] = self::TEXTS[ $key ];
+			}
+			if ( 'internal' === $type ) {
+				$out[ $key ] = array(
+					'kind'     => 'internal',
+					'section'  => $section,
+					'type'     => gettype( $defaults[ $key ] ),
+					'label'    => $label,
+					'writable' => false,
+				);
+				continue;
+			}
+			$secret      = 'secret' === $type;
+			$out[ $key ] = array(
+				'kind'     => $secret ? 'secret' : 'setting',
+				'section'  => $section,
+				'type'     => $secret ? 'string' : $type,
+				'label'    => $label,
+				'writable' => ! $secret && ! in_array( $key, self::AGENT_LOCKED, true ),
+			) + ( $secret ? array() : array( 'default' => $defaults[ $key ] ) ) + $extra;
+		}
+		foreach ( self::SECRETS as $name => $stored ) {
+			foreach ( $stored as $key ) {
+				$out[ $key ] = array(
+					'kind'     => 'internal',
+					'section'  => $out[ $name ]['section'],
+					'type'     => 'string',
+					'label'    => $out[ $name ]['label'],
+					'writable' => false,
+					'secret'   => $name,
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The JSON Schema of one setting value, for the abilities (§20.2).
+	 *
+	 * @param string $key Setting.
+	 * @return array<string, mixed>
+	 */
+	public static function json_schema( string $key ): array {
+		$field  = self::schema()[ $key ] ?? array( 'type' => 'string' );
+		$schema = array(
+			'type'        => $field['type'],
+			'description' => (string) ( $field['label'] ?? $key ),
+		);
+		foreach ( array( 'enum', 'minimum', 'maximum', 'maxLength', 'pattern', 'items', 'maxItems', 'additionalProperties' ) as $rule ) {
+			if ( isset( $field[ $rule ] ) ) {
+				$schema[ $rule ] = $field[ $rule ];
+			}
+		}
+		return $schema;
+	}
+
+	/**
+	 * Status of a write-only secret: set or not, and where it comes from (none, settings, constant,
+	 * unreadable). Never the value, never its last characters (§20.4).
+	 *
+	 * @param string $name A key of SECRETS.
+	 * @return array{set: bool, source: string}
+	 */
+	public static function secret_status( string $name ): array {
+		$status = match ( $name ) {
+			'anthropic_key'    => self::key_status( 'anthropic' ),
+			'openai_key'       => self::key_status( 'openai' ),
+			'turnstile_secret' => self::turnstile_status(),
+			default            => self::smtp_password_status(),
+		};
+		return array(
+			'set'    => (bool) $status['set'],
+			'source' => (string) $status['source'],
+		);
+	}
+
+	/**
+	 * SMTP password status, as Settings → Mail shows it.
+	 *
+	 * @return array{set: bool, source: string}
+	 */
+	private static function smtp_password_status(): array {
+		$enc = (string) self::get( 'smtp_password_enc' );
+		return array(
+			'set'    => '' !== self::smtp_password(),
+			'source' => '' !== self::smtp_password_constant() ? 'constant' : ( '' === $enc ? 'none' : ( '' === self::decrypt( $enc ) ? 'unreadable' : 'settings' ) ),
 		);
 	}
 
@@ -348,7 +612,7 @@ Instructions:
 
 	/**
 	 * The models Settings offers per provider, cheapest and default first, one marked default (plan
-	 * v1.17). Ids and wording checked on 2026-11-21 against developers.openai.com/api/docs/models and
+	 * v1.17). Ids and wording checked on 2026-12-11 against developers.openai.com/api/docs/models and
 	 * platform.claude.com/docs/en/about-claude/pricing. Filter `sigma_models` extends or changes the list without a release.
 	 *
 	 * @return array<string, list<array{id: string, label: string, default: bool}>>
@@ -368,7 +632,12 @@ Instructions:
 				),
 				array(
 					'id'      => 'claude-opus-5-5',
-					'label'   => __( 'Claude Opus 5.5: most capable', 'sigma' ),
+					'label'   => __( 'Claude Opus 5.5: advanced', 'sigma' ),
+					'default' => false,
+				),
+				array(
+					'id'      => 'claude-fable-5-2',
+					'label'   => __( 'Claude Fable 5.2: most capable, highest cost', 'sigma' ),
 					'default' => false,
 				),
 			),
@@ -394,6 +663,24 @@ Instructions:
 					'default' => false,
 				),
 			),
+			// §21: from Flareo AI 1.1.1's registry, checked there on 2026-12-05 (aistudio.google.com/docs/pricing).
+			'google'    => array(
+				array(
+					'id'      => 'gemini-3.5-flash-lite',
+					'label'   => __( 'Gemini 3.5 Flash-Lite: fast, lowest cost', 'sigma' ),
+					'default' => true,
+				),
+				array(
+					'id'      => 'gemini-3.8-flash',
+					'label'   => __( 'Gemini 3.8 Flash: balanced', 'sigma' ),
+					'default' => false,
+				),
+				array(
+					'id'      => 'gemini-4-carbon',
+					'label'   => __( 'Gemini 4 Carbon: most capable', 'sigma' ),
+					'default' => false,
+				),
+			),
 		);
 		/**
 		 * Filters the models offered in Settings, per provider.
@@ -402,7 +689,7 @@ Instructions:
 		 */
 		$models = (array) \TwentyOnePress\Sigma\Hooks::filter( 'models', $models );
 		$out    = array();
-		foreach ( array( 'anthropic', 'openai' ) as $provider ) {
+		foreach ( array( 'anthropic', 'openai', 'google' ) as $provider ) {
 			$list = array();
 			foreach ( (array) ( $models[ $provider ] ?? array() ) as $m ) {
 				$id = is_array( $m ) ? trim( (string) ( $m['id'] ?? '' ) ) : '';
@@ -420,70 +707,42 @@ Instructions:
 	}
 
 	/**
-	 * The model used by a provider.
+	 * The model the agent uses with a provider: the natives' own fields, else `provider_models`
+	 * (Azure: its deployment when none is set).
 	 *
-	 * @param string $provider anthropic|openai|mock.
+	 * @param string $provider Provider id, or mock.
 	 */
 	public static function model( string $provider ): string {
-		return match ( $provider ) {
+		$model = match ( $provider ) {
 			'anthropic' => (string) self::get( 'anthropic_model' ),
 			'openai'    => (string) self::get( 'openai_model' ),
-			default     => 'mock',
+			'google'    => (string) self::get( 'google_model' ),
+			'mock'      => 'mock',
+			default     => (string) ( ( (array) self::get( 'provider_models' ) )[ $provider ] ?? '' ),
 		};
+		if ( '' === $model && 'azure' === $provider ) {
+			$model = AI\Providers::profile( 'azure' )['deployment'];
+		}
+		return $model;
 	}
 
 	/**
-	 * The API key of a provider: the constant, else the stored encrypted key, else ''. The filter
-	 * lets a test runner or a secrets manager hand the key in at runtime without writing it anywhere.
+	 * The API key of a provider (§21.3: AI\Providers::key(), from the provider store).
 	 *
-	 * @param string $provider anthropic|openai.
+	 * @param string $provider Provider id.
 	 */
 	public static function api_key( string $provider ): string {
-		$key      = '';
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== Config::string( $constant ) ) {
-			$key = Config::string( $constant );
-		} else {
-			$key = self::decrypt( (string) self::get( $provider . '_key_enc' ) );
-		}
-		/**
-		 * Filters the provider API key.
-		 *
-		 * @param string $key      Key, or ''.
-		 * @param string $provider anthropic|openai.
-		 */
-		return (string) \TwentyOnePress\Sigma\Hooks::filter( 'api_key', $key, $provider );
+		return AI\Providers::key( $provider );
 	}
 
 	/**
-	 * What the admin screen may know about a key.
+	 * What the admin screen may know about a key (§21.3: AI\Providers::status()).
 	 *
-	 * @param string $provider anthropic|openai.
+	 * @param string $provider Provider id.
 	 * @return array{set: bool, source: string, last4: string}
 	 */
 	public static function key_status( string $provider ): array {
-		$constant = self::KEY_CONSTANTS[ $provider ] ?? '';
-		if ( '' !== $constant && '' !== Config::string( $constant ) ) {
-			return array(
-				'set'    => true,
-				'source' => 'constant',
-				'last4'  => substr( Config::string( $constant ), -4 ),
-			);
-		}
-		$enc = (string) self::get( $provider . '_key_enc' );
-		if ( '' !== $enc && '' === self::decrypt( $enc ) ) {
-			// Stored but not readable (the site's keys changed): never treated as set (§10b).
-			return array(
-				'set'    => false,
-				'source' => 'unreadable',
-				'last4'  => (string) self::get( $provider . '_key_last4' ),
-			);
-		}
-		return array(
-			'set'    => '' !== $enc,
-			'source' => '' !== $enc ? 'settings' : 'none',
-			'last4'  => '' !== $enc ? (string) self::get( $provider . '_key_last4' ) : '',
-		);
+		return AI\Providers::status( $provider );
 	}
 
 	/**
@@ -541,7 +800,9 @@ Instructions:
 			unset( $all[ $provider . '_key_enc' ], $all[ $provider . '_key_last4' ] );
 			$all[ $provider . '_key' ] = self::key_status( $provider );
 		}
-		unset( $all['turnstile_secret_enc'], $all['turnstile_last4'] );
+		unset( $all['turnstile_secret_enc'], $all['turnstile_last4'], $all['choice_rev'] );
+		$choice                         = AI\Providers::choice();
+		$all['agent_provider']          = $choice['provider']; // §21.3: before the migration, the 0.2.5 field.
 		$all['turnstile_secret']        = self::turnstile_status();
 		$all['support_email_effective'] = self::support_email();
 		$all['killed_by_constant']      = (bool) Config::get( 'DISABLED' );
@@ -549,11 +810,7 @@ Instructions:
 		$all['text_defaults']           = self::text_defaults();
 		$all['models']                  = self::models();
 		unset( $all['smtp_password_enc'] );
-		$smtp_enc             = (string) self::get( 'smtp_password_enc' );
-		$all['smtp_password'] = array(
-			'set'    => '' !== self::smtp_password(),
-			'source' => '' !== self::smtp_password_constant() ? 'constant' : ( '' === $smtp_enc ? 'none' : ( '' === self::decrypt( $smtp_enc ) ? 'unreadable' : 'settings' ) ),
-		);
+		$all['smtp_password'] = self::smtp_password_status();
 		$all['mail_warnings'] = self::mail_warnings( self::all() );
 		return $all;
 	}
@@ -567,12 +824,44 @@ Instructions:
 	 * @return array<string, mixed>|\WP_Error The saved settings, or the first error.
 	 */
 	public static function update( array $input ) {
-		$clean = self::sanitize( $input, self::all() );
+		$current = self::all();
+		if ( ! is_array( get_option( self::OPTION, null ) ) ) {
+			// A fresh site (§21.3): nothing to carry over, so its first save does not pick Anthropic for the
+			// agent (the empty state), unless a wp-config, Connectors or filter key already sets it up.
+			$current['agent_provider'] = AI\Providers::choice()['provider'];
+			$current['choice_rev']     = 1;
+		}
+		$clean = self::sanitize( $input, $current );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
+		// The 0.3.x aliases anthropic_key / openai_key write the provider store (§21.5). Removing the
+		// key of the provider the agent will use is refused before anything is saved.
+		$keys = array();
+		foreach ( array_keys( self::KEY_CONSTANTS ) as $provider ) {
+			$field = $provider . '_key';
+			if ( array_key_exists( $field, $input ) && null !== $input[ $field ] ) {
+				$keys[ $provider ] = trim( (string) $input[ $field ] );
+				if ( '' === $keys[ $provider ] && $provider === $clean['agent_provider'] && '' !== AI\Providers::stored_key( $provider ) ) {
+					return new \WP_Error(
+						'provider_in_use',
+						__( 'The AI agent uses this provider. Choose another provider in AI agent → Connection first.', 'sigma' ),
+						array(
+							'status' => 409,
+							'field'  => $field,
+						)
+					);
+				}
+			}
+		}
 		update_option( self::OPTION, $clean, true );
 		self::flush();
+		foreach ( $keys as $provider => $key ) {
+			$saved = AI\Providers::set_key( $provider, $key );
+			if ( is_wp_error( $saved ) ) {
+				return $saved;
+			}
+		}
 		return self::all();
 	}
 
@@ -595,26 +884,57 @@ Instructions:
 			$out['instructions'] = $instructions;
 		}
 
-		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled' ) as $flag ) {
+		foreach ( array( 'enabled', 'admins_only', 'ai_enabled', 'human_enabled', 'delete_on_uninstall', 'smtp_auth', 'team_avatars', 'teaser_enabled', 'launcher_pulse', 'voice_input', 'turnstile_enabled', 'abilities_enabled' ) as $flag ) {
 			if ( array_key_exists( $flag, $input ) ) {
 				$out[ $flag ] = (bool) filter_var( $input[ $flag ], FILTER_VALIDATE_BOOLEAN );
 			}
 		}
 
+		// §21.3: the agent's choice moves to agent_provider. Saving anything sets it from the 0.2.5
+		// field first, so the migration has nothing left to do on a site saved after the upgrade.
+		if ( (int) ( $out['choice_rev'] ?? 0 ) < 1 ) {
+			$out['agent_provider'] = in_array( (string) $out['provider'], self::PROVIDERS, true ) ? (string) $out['provider'] : 'anthropic';
+			$out['choice_rev']     = 1;
+		}
 		if ( array_key_exists( 'provider', $input ) ) {
 			$provider = sanitize_key( (string) $input['provider'] );
 			if ( ! self::provider_allowed( $provider ) ) {
 				return self::error( 'provider', __( 'Unknown AI provider.', 'sigma' ) );
 			}
+			// The 0.3.x alias: a new value moves the agent too; an echoed old value changes nothing. Not
+			// checked with Providers::configured(), as in 0.2.5: a provider without a key shows no_key.
+			if ( (string) ( $current['provider'] ?? '' ) !== $provider && ! array_key_exists( 'agent_provider', $input ) ) {
+				$out['agent_provider'] = $provider;
+			}
 			$out['provider'] = $provider;
 		}
+		if ( array_key_exists( 'agent_provider', $input ) ) {
+			$agent = sanitize_key( (string) $input['agent_provider'] );
+			if ( '' !== $agent && ! AI\Providers::configured( $agent ) ) {
+				return self::error(
+					'agent_provider',
+					'mock' === $agent ? __( 'The test provider is only available on local and development sites.', 'sigma' ) : __( 'Set up this provider in Settings → API Providers first.', 'sigma' )
+				);
+			}
+			$out['agent_provider'] = $agent;
+			if ( in_array( $agent, self::PROVIDERS, true ) ) {
+				$out['provider'] = $agent; // Only a value 0.2.5 understands (§21.3).
+			}
+		}
+		if ( array_key_exists( 'provider_models', $input ) ) {
+			$models = self::clean_provider_models( $input['provider_models'], (array) ( $out['provider_models'] ?? array() ) );
+			if ( is_wp_error( $models ) ) {
+				return $models;
+			}
+			$out['provider_models'] = $models;
+		}
 
-		foreach ( array( 'anthropic_model', 'openai_model' ) as $model ) {
+		foreach ( array( 'anthropic_model', 'openai_model', 'google_model' ) as $model ) {
 			if ( array_key_exists( $model, $input ) ) {
 				$value = trim( (string) $input[ $model ] );
 				// The list in Settings (plan v1.17). An unchanged stored value is kept even when it is not in the
 				// list (an older or custom id), so saving another field never changes the model silently.
-				$listed = in_array( $value, self::model_ids( 'anthropic_model' === $model ? 'anthropic' : 'openai' ), true );
+				$listed = in_array( $value, self::model_ids( (string) strstr( $model, '_model', true ) ), true );
 				if ( '' === $value ) {
 					return self::error( $model, __( 'Choose a model.', 'sigma' ) );
 				}
@@ -855,11 +1175,43 @@ Instructions:
 			if ( '' !== $key && ! preg_match( '/^[\x21-\x7e]{8,300}$/', $key ) ) {
 				return self::error( $field, __( 'That does not look like an API key.', 'sigma' ) );
 			}
-			$out[ $provider . '_key_enc' ]   = '' === $key ? '' : self::encrypt( $key );
-			$out[ $provider . '_key_last4' ] = '' === $key ? '' : substr( $key, -4 );
+			// §21.3: the key goes to the provider store (update()); the 0.2.5 fields stay as they are.
 		}
 
 		return array_intersect_key( $out, self::defaults() );
+	}
+
+	/**
+	 * `provider_models` (§21.3): a patch of { OpenAI-compatible provider id: model id }. A given id
+	 * replaces its model; an empty model removes it. Ids of providers this site doesn't have are refused.
+	 *
+	 * @param mixed                 $input   Value from the request.
+	 * @param array<string, string> $current Stored map.
+	 * @return array<string, string>|\WP_Error
+	 */
+	public static function clean_provider_models( $input, array $current ) {
+		if ( ! is_array( $input ) ) {
+			return self::error( 'provider_models', __( 'Give the models as { provider id: model id }.', 'sigma' ) );
+		}
+		$out = array_map( 'strval', $current );
+		foreach ( $input as $id => $model ) {
+			$id    = (string) $id;
+			$model = trim( (string) ( is_scalar( $model ) ? $model : '' ) );
+			if ( ! AI\Providers::is_compat( $id ) ) {
+				/* translators: %s: a provider id. */
+				return self::error( 'provider_models', sprintf( __( '%s is not an OpenAI-compatible provider of this site.', 'sigma' ), $id ) );
+			}
+			if ( '' === $model ) {
+				unset( $out[ $id ] );
+				continue;
+			}
+			if ( ! preg_match( AI\Providers::MODEL_PATTERN, $model ) ) {
+				return self::error( 'provider_models', __( 'A model name has letters, digits and . _ : / - @ only.', 'sigma' ) );
+			}
+			$out[ $id ] = $model;
+		}
+		ksort( $out );
+		return $out;
 	}
 
 	/**
@@ -1041,6 +1393,7 @@ Instructions:
 			update_option( self::OPTION, $stored, true );
 			self::flush();
 		}
+		AI\Providers::rekey();
 	}
 
 	/**

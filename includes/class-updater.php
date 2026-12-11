@@ -48,7 +48,7 @@ final class Updater {
 	public const MAX_ZIP = 20 * MB_IN_BYTES;
 
 	/** Hosts the updater talks to. */
-	private const HOSTS = array( 'api.github.com', 'github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com' );
+	private const HOSTS = array( 'api.github.com', 'github.com', 'raw.githubusercontent.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com' ); // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Hosts the update check talks to, server-side; nothing is loaded in a page (readme: External services).
 
 	/**
 	 * Hooks.
@@ -145,7 +145,7 @@ final class Updater {
 		if ( null === $release ) {
 			return null;
 		}
-		$readme = wp_safe_remote_get( 'https://raw.githubusercontent.com/' . self::REPO . '/' . rawurlencode( $release['tag'] ) . '/readme.txt', self::args() );
+		$readme = wp_safe_remote_get( 'https://raw.githubusercontent.com/' . self::REPO . '/' . rawurlencode( $release['tag'] ) . '/readme.txt', self::args() ); // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Reads the release's readme.txt server-side for the update details; nothing is loaded in a page.
 		if ( ! is_wp_error( $readme ) && 200 === (int) wp_remote_retrieve_response_code( $readme ) ) {
 			$release = array_merge( $release, self::parse_readme( (string) wp_remote_retrieve_body( $readme ) ) );
 		}

@@ -29,9 +29,9 @@ Requires WordPress 6.9 or later and PHP 8.2 or later.
 
 ## Set up
 
-Sigma → Settings has three tabs, **Chat box**, **AI agent** and **Human support**, plus a **Setup** checklist in the side panel. A new install starts with the chat box shown **to administrators only**, so you can try it on your own site first.
+Sigma → Settings has four tabs, **Chat box**, **AI agent**, **Human support** and **API Providers**, plus a **Setup** checklist in the side panel. A new install starts with the chat box shown **to administrators only**, so you can try it on your own site first.
 
-1. **AI agent → Connection:** choose a provider, paste its API key and pick a model (see [AI providers and costs](#ai-providers-and-costs)).
+1. **API Providers:** add your AI provider, paste its API key and press **Test connection**. Then, under **AI agent → Connection**, pick that provider and a model (see [AI providers and costs](#ai-providers-and-costs)).
 2. **AI agent → Knowledge:** choose what the bot answers from. Your knowledge base is always included; add the post types you want, such as docs or pages. Only published, public posts are used; password-protected posts are left out. The index rebuilds by itself when you publish or edit content.
 3. **Human support → Handoff email:** set the address that receives messages from visitors. Empty means the site admin email.
 4. **Human support → Sending email:** send a test email (see [email and SMTP](#talk-to-a-human-email-and-smtp)).
@@ -43,16 +43,28 @@ Also on the Chat box tab: the name shown in the header, colours for light and da
 
 ## AI providers and costs
 
-Sigma works with **Anthropic (Claude)** or **OpenAI**, using your own API key. The key is stored encrypted in your database and is never shown again or sent to the browser.
+You set up providers once under **Settings → API Providers**, and the bot uses the one you pick under **AI agent → Connection**. Each provider has its own key, stored encrypted in your database and never shown again or sent to the browser; the list shows only its last 4 characters. **Test connection** sends one tiny request (at most 16 output tokens) and shows the result, and the row keeps it ("Connected · tested 2 h ago") until the key or the address changes.
 
-| Provider | Models in Settings | Default |
+| Provider | Models | Default |
 |---|---|---|
-| Anthropic | Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5 | Claude Haiku 5.5 |
+| Anthropic | Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5, Claude Fable 5.2 | Claude Haiku 5.5 |
 | OpenAI | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.2 Astra | GPT-6 Luna |
+| Google (Gemini) | Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Gemini 4 Carbon | Gemini 3.5 Flash-Lite |
+| OpenRouter, Mistral, xAI, Perplexity | **Load models** fetches the provider's list, or type a model id | none: pick one |
+| Azure OpenAI | your deployment (also needs the resource's base URL and the API version) | the deployment |
+| Ollama, LM Studio (on this server) | **Load models**, or type one; no key needed | none: pick one |
+| Custom (any OpenAI-compatible service) | the same; add as many as you need, each with a name and a base URL | none: pick one |
 
 Faster models answer sooner and cost less; the most capable ones are slower and cost more.
 
-**Costs.** Sigma is free; you pay your AI provider for the questions it answers. **AI agent → Pricing and cost → Usage** shows this month's usage and an estimated cost. Sigma has no spending cap of its own, so set a monthly limit in your provider's dashboard if you want one. Built-in limits keep a single visitor or a bot from running up costs:
+- **Upgrading from 0.2.x changes nothing:** your provider, key and model show up under API Providers as already set up, and AI agent → Connection has them picked. When something carried over, a one-time notice says so. Keys in `wp-config.php` keep working.
+- **Remove provider** works on any provider the bot doesn't use, local servers and presets included: it deletes what Sigma saved for it (key, address, models, last test). A key in `wp-config.php` or WordPress Connectors stays, so that provider stays set up. **A provider the bot uses can't be removed:** pick another one under AI agent → Connection first. Replacing a key is always allowed.
+- **Changing a provider's address clears its saved key**, so a key is never sent to a new server: a new scheme, host or port counts as a new address. Paste the key again in the same save. A new address that isn't valid is refused, and the saved key stays.
+- **Test connection and Load models are limited** to 10 a minute per provider for each user, shared with the matching abilities. Past that, the row says how many seconds to wait (REST: 429 `rate_limited` with `retry_after`).
+- A base URL must be `https://`, or `http://` only for this server (Ollama, LM Studio).
+- **Small local models:** the bot can send up to `context_budget` tokens (90,000 by default) with each question. If a model's context is smaller, the test and the answers fail with "The model's context is too small: pick a model with a larger context, or lower context_budget with sigma/update-settings."
+
+**Costs.** Sigma is free; you pay your AI provider for the questions it answers. **AI agent → Pricing and cost → Usage** shows this month's usage and an estimated cost. Models Sigma has no price for (most OpenAI-compatible ones) count their tokens at an estimated cost of 0. Sigma has no spending cap of its own, so set a monthly limit in your provider's dashboard if you want one. Built-in limits keep a single visitor or a bot from running up costs:
 
 - 20 questions an hour and 60 a day per conversation;
 - 30 questions an hour and 100 a day per visitor IP address (the address is never stored, only a daily hash);
@@ -111,7 +123,7 @@ Optional. In the [Cloudflare Turnstile dashboard](https://dash.cloudflare.com/?t
 ## Privacy and the data that is sent
 
 - **Stored on your site:** chats, in two database tables, deleted automatically after the period you set (90 days by default). A visitor's name and email are recorded only when they send a message to your team. IP addresses are never stored. Chats are included in **Tools → Export Personal Data** and **Erase Personal Data**.
-- **Sent to your AI provider** (Anthropic or OpenAI), only when a visitor asks a question: the question and the recent turns of that chat, your instructions, the matching parts of your chosen content, all of your Active knowledge entries, your site's name and address, the page the visitor is on, and today's date. Never the visitor's name or email.
+- **Sent to your AI provider** (the one picked under AI agent → Connection), only when a visitor asks a question or you press Test connection or Load models: the question and the recent turns of that chat, your instructions, the matching parts of your chosen content, all of your Active knowledge entries, your site's name and address, the page the visitor is on, and today's date. Never the visitor's name or email.
 - **Cloudflare:** only if you turn on Turnstile (the visitor's browser loads Cloudflare's script, and your site checks the token), or when you press "Refresh" next to the Cloudflare IP list.
 - **Gravatar:** only for team members without a chosen picture. Sigma keeps a local copy, so visitors' browsers never contact Gravatar. You can turn team avatars off.
 - **Speech recognition:** with Voice input on (the default), visitors can tap a microphone in the AI chat and dictate. Their **browser** turns speech into text; in Chrome and Edge the audio goes to the browser maker's speech service (Google, Microsoft), and Safari may use Apple's. Your site never receives audio, only the text the visitor sends. Turn it off under **AI agent → Voice input**.
@@ -127,21 +139,54 @@ Sigma isn't on WordPress.org. It checks [GitHub releases](https://github.com/21p
 - **Privacy:** the requests go only to GitHub, with the user agent `Sigma/{version}` and without your site's address.
 - **Turn it off:** `define( 'SIGMA_DISABLE_UPDATE_CHECK', true );` in `wp-config.php`, or return `false` from the `sigma_update_check` filter.
 
+## Agents and MCP
+
+Every Sigma feature is also a **WordPress ability** (the Abilities API in WordPress 6.9 and later), so an AI agent can read and change Sigma the way an admin does in Settings. Sigma ships no MCP server, no OAuth and no adapter of its own. Any MCP layer that reads the Abilities API picks the abilities up:
+
+- **Delta theme:** its built-in MCP gateway lists them in the `plugin-sigma` category. Run them with `execute-ability`, for example `{ "ability": "sigma/get-overview", "input": {} }`.
+- **WordPress MCP Adapter** (the `mcp-adapter` plugin): its default server lists every ability marked public.
+- **WordPress REST:** `GET /wp-json/wp-abilities/v1/abilities?category=sigma-settings` lists them, and `/wp-json/wp-abilities/v1/abilities/sigma/get-overview/run` runs one. Read-only abilities use GET, destructive ones DELETE, the rest POST with `{ "input": { … } }`.
+
+**Who can do what.** An agent acts as the WordPress user its MCP layer signed in as, with that user's capabilities. Sigma adds no login of its own. Every ability needs `manage_options` (Administrators), except reading conversations, which also works with `delta_assistant_view`. Abilities that delete or overwrite data are marked `destructive`, so MCP clients and Delta can ask before running them.
+
+**Secrets stay secret.** API keys, the SMTP password and the Turnstile secret are write-only. `sigma/update-provider` sets a provider's key and `sigma/set-secret` sets or clears the others (its `anthropic_key` and `openai_key` still work). Every other ability shows only whether a secret is set and where from. A key defined in `wp-config.php` can't be changed by an agent. `sigma/remove-provider` (any provider the bot doesn't use: a custom one entirely, any other back to empty) is marked destructive, so Delta asks before it runs. `sigma/update-provider` never removes a key: a new address without its key is refused with `key_required`.
+
+**Limits.** These are the same as in Settings: the 4,000-character instructions, the knowledge file rules (50 files, 1 MB each) and at most 500 entries per bulk action. On top of those: at most 100 conversations per delete, `sigma/ask-preview` 20 times an hour per user (shared with Settings' live preview, real tokens, counted in usage) and `sigma/send-test-email` 5 times an hour per user, only ever to the configured support address.
+
+**Turn it off.** Sigma → **MCP Access** → **Agent access** (it saves at once). The page also lists every ability with its badges and says which MCP layer it found on the site. Or put `define( 'SIGMA_ABILITIES', false );` in `wp-config.php`, which wins over the setting. When it's off, no Sigma ability exists for any caller. An agent can't switch it back on: `abilities_enabled` isn't writable through any ability.
+
+**For an audit log**, hook `sigma_ability_executed( $name, $input, $result, $user_id )`. It fires after every Sigma ability, and secret values (and every `key`) are already redacted in `$input`.
+
+| Category | Abilities |
+|---|---|
+| `sigma-overview` | `get-overview` (start here) |
+| `sigma-settings` | `get-settings`, `get-settings-schema`, `update-settings`, `reset-settings`, `set-secret` |
+| `sigma-ai` | `list-models`, `get-instructions`, `update-instructions`, `reset-instructions`, `test-connection`, `ask-preview`, `list-providers`, `update-provider`, `add-custom-provider`, `remove-provider`, `test-provider`, `refresh-provider-models` |
+| `sigma-knowledge` | `list-knowledge`, `get-knowledge`, `create-knowledge`, `update-knowledge`, `delete-knowledge`, `bulk-knowledge`, `import-knowledge`, `list-knowledge-titles`, `get-corpus`, `rebuild-corpus` |
+| `sigma-conversations` | `list-conversations`, `get-conversation`, `find-conversations-by-email`, `retry-support-email`, `delete-conversations` |
+| `sigma-mail` | `check-mail`, `send-test-email` |
+| `sigma-team` | `list-team-candidates`, `refresh-avatars` (the team itself is the `team` setting) |
+| `sigma-security` | `test-turnstile`, `refresh-cloudflare-ranges`, `get-usage` |
+
+Every ability has an input and an output JSON Schema. `sigma/get-settings-schema` lists every setting with its type, allowed values and default.
+
 ## For developers
 
 **Optional constants in `wp-config.php`.** These replace the matching settings:
 
 | Constant | What it does |
 |---|---|
-| `SIGMA_ANTHROPIC_KEY`, `SIGMA_OPENAI_KEY` | The provider's API key. |
+| `SIGMA_ANTHROPIC_KEY`, `SIGMA_OPENAI_KEY`, `SIGMA_GOOGLE_KEY`, `SIGMA_OPENROUTER_KEY`, `SIGMA_MISTRAL_KEY`, `SIGMA_XAI_KEY`, `SIGMA_PERPLEXITY_KEY`, `SIGMA_AZURE_KEY` | The provider's API key. It wins over a key saved under API Providers. |
+| `SIGMA_AZURE_HOST` | With `SIGMA_AZURE_KEY`: the key goes only to this host (your Azure resource). Without it the key goes to the saved base URL, and API Providers warns about it. |
 | `SIGMA_SMTP_PASSWORD` with `SIGMA_SMTP_HOST` | The SMTP password. It's used only while `SIGMA_SMTP_HOST` matches the host saved in Settings, so it is never sent to another server. |
 | `SIGMA_TURNSTILE_SECRET` | The Turnstile secret key. |
 | `SIGMA_DISABLED` | Switches the chat box off, whatever Settings says. |
 | `SIGMA_DISABLE_UPDATE_CHECK` | No update checks. |
+| `SIGMA_ABILITIES` | `false` turns off agent access (the WordPress abilities), `true` forces it on, whatever Settings says. |
 
 The old `DELTA_ASSISTANT_*` names still work, with a notice asking you to rename them.
 
-**Filters** start with `sigma_`, for example `sigma_client_ip` (the visitor IP behind another proxy), `sigma_rate_limits`, `sigma_models`, `sigma_rules` and `sigma_instructions`. The old `delta_assistant_*` names still work in 0.2.x, with a deprecation notice when debugging is on.
+**Filters** start with `sigma_`, for example `sigma_client_ip` (the visitor IP behind another proxy), `sigma_rate_limits`, `sigma_models`, `sigma_rules`, `sigma_instructions`, `sigma_api_key( $key, $provider )` and `sigma_provider( $driver, $provider )`. Keys also come from WordPress Connectors (WordPress 7.0+) for Anthropic, OpenAI and Google, after a constant or a saved key. The old `delta_assistant_*` names still work in 0.2.x, with a deprecation notice when debugging is on.
 
 **Storage** keeps its original names, so a switch from Delta Assistant needs no migration: options `delta_assistant_*`, tables `{prefix}da_*`, the post type `da_knowledge`.
 
