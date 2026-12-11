@@ -58,6 +58,24 @@ export function SettingsScreen() {
 		const t = window.setTimeout( () => setSaved( false ), 3000 );
 		return () => window.clearTimeout( t );
 	}, [ saved ] );
+	// Focus after "Save changes" (owner, 0.3.0): to the bar's "Changes saved." status, then, when the bar hides,
+	// back to the last field used on the tab (focused or changed: Safari doesn't focus a clicked checkbox), else the
+	// current tab; never left on <body>.
+	const savedStatus = useRef< HTMLSpanElement >( null );
+	const lastField = useRef< HTMLElement | null >( null );
+	const focusAfterSave = useRef( false );
+	useEffect( () => {
+		if ( ! focusAfterSave.current ) return;
+		if ( saved ) {
+			savedStatus.current?.focus();
+			return;
+		}
+		focusAfterSave.current = false;
+		const now = document.activeElement;
+		if ( now && now !== document.body && now !== savedStatus.current ) return; // the user went somewhere: leave it
+		const back = lastField.current?.isConnected ? lastField.current : document.querySelector< HTMLElement >( '.sigma-admin .tabs__tab--current' );
+		back?.focus();
+	}, [ saved ] );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
@@ -126,6 +144,7 @@ export function SettingsScreen() {
 			setSaved( true );
 			return true;
 		} catch ( e ) {
+			focusAfterSave.current = false; // a failed save leaves focus on Save changes
 			setError( errorText( e ) );
 			return false;
 		} finally {
@@ -183,7 +202,7 @@ export function SettingsScreen() {
 									</a>
 								) ) }
 							</nav>
-							<div className="card__body card__body--sections">
+							<div className="card__body card__body--sections" onFocusCapture={ ( e ) => { lastField.current = e.target as HTMLElement; } } onChangeCapture={ ( e ) => { lastField.current = e.target as HTMLElement; } }>
 								{ tab === 'chat-box' && (
 									<Notice kind={ data.killed ? 'warning' : 'info' }>
 										<strong>{ data.killed ? __( 'The chat box is off.', 'sigma' ) : live ? __( 'The chat box is live for every visitor.', 'sigma' ) : __( 'The chat box shows to administrators only.', 'sigma' ) }</strong> { /* translators: %s: AI status sentence. */ sprintf( __( 'AI: %s', 'sigma' ), AI_STATUS[ data.ai_status ] ?? data.ai_status ) }
@@ -232,7 +251,7 @@ export function SettingsScreen() {
 			{ ! ownSave && ( dirty || saved ) && (
 				<div className="save-bar" ref={ measureSaveBar } data-state={ dirty ? 'dirty' : 'saved' }>
 					{ /* Always in the bar, empty until a save, so screen readers announce it when it fills (WPD, 0.3.0). */ }
-					<span className="save-bar__saved" role="status">
+					<span className="save-bar__saved" role="status" tabIndex={ -1 } ref={ savedStatus }>
 						{ ! dirty && (
 							<>
 								<Icon name="check" />
@@ -243,7 +262,7 @@ export function SettingsScreen() {
 					{ /* After a save the usual content stays, hidden, so the bar keeps its height at every width (DSGN, 0.3.0). */ }
 					<div className={ dirty ? 'save-bar__content' : 'save-bar__content save-bar__content--hidden' }>
 						<div className="save-bar__actions">
-							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ () => void save() }>
+							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ () => { focusAfterSave.current = true; void save(); } }>
 								{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
 							</button>
 							<button className="button" type="button" disabled={ busy || ! dirty } onClick={ () => setDraft( {} ) }>
