@@ -3644,15 +3644,15 @@ msgstr ""
 
 #. translators: %s: number of abilities that change data.
 #: build/admin/admin.js:2451
-msgid "%s changes data"
-msgid_plural "%s change data"
+msgid "%s can change data"
+msgid_plural "%s can change data"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of abilities that delete.
 #: build/admin/admin.js:2452
-msgid "%s deletes"
-msgid_plural "%s delete"
+msgid "%s can delete"
+msgid_plural "%s can delete"
 msgstr[0] ""
 msgstr[1] ""
 

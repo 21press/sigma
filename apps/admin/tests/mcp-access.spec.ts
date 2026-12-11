@@ -35,7 +35,7 @@ test( 'each category is a closed disclosure with its counts; texts show `code`, 
 	await page.goto( '/wp-admin/admin.php?page=sigma-mcp' );
 	const settings = page.locator( 'details[data-category="sigma-settings"]' );
 	await expect( page.locator( 'details.mcp__category[open]' ) ).toHaveCount( 0 );
-	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 changes data · 2 delete' );
+	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 can change data · 2 can delete' );
 	await expect( page.locator( 'details[data-category="sigma-overview"] .mcp__category-sum' ) ).toHaveText( '1 ability' );
 	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeHidden();
 	// Desktop: closed, the whole page fits in about one screen.
