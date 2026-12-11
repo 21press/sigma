@@ -471,6 +471,8 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 			$this->assertSame( 429, $over->get_status(), $route );
 			$this->assertSame( 'rate_limited', $over->get_data()['code'] );
 			$this->assertGreaterThan( 0, $over->get_data()['data']['retry_after'] );
+			$wait = $over->get_data()['data']['retry_after'];
+			$this->assertSame( sprintf( 1 === $wait ? 'Too many tries for this provider. Wait %d second and try again.' : 'Too many tries for this provider. Wait %d seconds and try again.', $wait ), $over->get_data()['message'], 'the message says how long' );
 		}
 		$this->assertCount( $calls, $this->calls, 'no request past the limit' );
 

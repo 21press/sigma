@@ -362,7 +362,11 @@ final class Providers_Service {
 		}
 		return new \WP_Error(
 			'rate_limited',
-			__( 'That is 10 calls to this provider in a minute. Try again shortly.', 'sigma' ),
+			sprintf(
+				/* translators: %d: seconds to wait. */
+				_n( 'Too many tries for this provider. Wait %d second and try again.', 'Too many tries for this provider. Wait %d seconds and try again.', $wait, 'sigma' ),
+				$wait
+			),
 			array(
 				'status'      => 429,
 				'retry_after' => $wait,
