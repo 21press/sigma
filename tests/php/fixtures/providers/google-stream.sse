@@ -1,0 +1,6 @@
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Switch on "}]},"index":0}],"usageMetadata":{"promptTokenCount":4200,"candidatesTokenCount":3,"cachedContentTokenCount":4000},"modelVersion":"gemini-3.5-flash-lite"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Snippets under Features [1]."}]},"index":0}],"usageMetadata":{"promptTokenCount":4200,"candidatesTokenCount":12,"cachedContentTokenCount":4000},"modelVersion":"gemini-3.5-flash-lite"}
+
+data: {"candidates":[{"content":{"role":"model","parts":[{"text":""}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":4200,"candidatesTokenCount":14,"cachedContentTokenCount":4000,"thoughtsTokenCount":10,"totalTokenCount":4224},"modelVersion":"gemini-3.5-flash-lite"}
+

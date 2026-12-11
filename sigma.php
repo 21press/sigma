@@ -64,6 +64,7 @@ require_once __DIR__ . '/includes/ai/class-holdback.php';
 require_once __DIR__ . '/includes/ai/class-stream-transport.php';
 require_once __DIR__ . '/includes/ai/class-anthropic-provider.php';
 require_once __DIR__ . '/includes/ai/class-openai-provider.php';
+require_once __DIR__ . '/includes/ai/class-google-provider.php';
 require_once __DIR__ . '/includes/ai/class-mock-provider.php';
 require_once __DIR__ . '/includes/ai/class-providers.php';
 require_once __DIR__ . '/includes/ai/class-link-filter.php';

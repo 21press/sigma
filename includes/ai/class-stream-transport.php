@@ -72,6 +72,8 @@ final class Stream_Transport {
 				CURLOPT_TIMEOUT          => self::TOTAL_TIMEOUT,
 				CURLOPT_LOW_SPEED_LIMIT  => 1,
 				CURLOPT_LOW_SPEED_TIME   => self::IDLE_TIMEOUT,
+				CURLOPT_PROTOCOLS        => CURLPROTO_HTTP | CURLPROTO_HTTPS, // Never file:, gopher: … (an admin types the base URL).
+				CURLOPT_REDIR_PROTOCOLS  => CURLPROTO_HTTP | CURLPROTO_HTTPS,
 				CURLOPT_SSL_VERIFYPEER   => true,
 				CURLOPT_SSL_VERIFYHOST   => 2,
 				CURLOPT_CAINFO           => ABSPATH . WPINC . '/certificates/ca-bundle.crt',
