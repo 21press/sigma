@@ -398,10 +398,112 @@ final class Providers_Upgrade_Test extends Integration_Test_Case {
 		Settings::flush();
 		$this->assertFalse( Providers::maybe_migrate() );
 		$this->assertNull( Providers::migrated() );
-		$this->assertSame( 'anthropic', Providers::choice()['provider'], 'the 0.2.5 default, not set up yet' );
-		$this->assertSame( 'no_key', Providers::agent_problem() );
+		$this->assertSame( '', Providers::choice()['provider'], 'no provider until one is set up: the empty state' );
+		$this->assertSame( 'no_provider', Providers::agent_problem() );
 		$this->assertTrue( Providers::set_key( 'anthropic', self::ANTHROPIC ) );
 		$this->assertSame( '', Providers::migrated()['from'], 'a store made by a first key write is no upgrade' );
+		$this->assertSame( 'anthropic', Providers::choice()['provider'], 'the 0.2.5 default once it has a key, as 0.2.5 did' );
+	}
+
+	public function test_a_fresh_site_s_first_save_keeps_the_empty_state(): void {
+		delete_option( Settings::OPTION );
+		Settings::flush();
+		$this->settings( array( 'enabled' => true ) );
+		$stored = get_option( Settings::OPTION );
+		$this->assertSame( '', $stored['agent_provider'], 'the first save does not pick Anthropic' );
+		$this->assertSame( 1, $stored['choice_rev'] );
+		$this->assertSame( '', Settings::to_public()['agent_provider'] );
+		$this->assertFalse( Providers::maybe_migrate() );
+		$this->assertNull( Providers::migrated(), 'no notice' );
+	}
+
+	public function test_a_fresh_site_with_a_filter_key_keeps_answering_through_its_first_save(): void {
+		delete_option( Settings::OPTION );
+		Settings::flush();
+		add_filter( 'sigma_api_key', static fn( string $key, string $id ): string => 'anthropic' === $id ? self::ANTHROPIC : $key, 10, 2 );
+		$this->assertSame( 'anthropic', Providers::choice()['provider'], '0.2.5 answered with this key and its default provider' );
+		$this->settings( array( 'enabled' => true ) );
+		$this->assertSame( 'anthropic', get_option( Settings::OPTION )['agent_provider'] );
+	}
+
+	public function test_a_request_with_a_stale_read_does_not_migrate_again(): void {
+		$before = $this->as_025(
+			array(
+				'provider'      => 'anthropic',
+				'anthropic_key' => self::ANTHROPIC,
+			)
+		);
+		$this->upgrade( $before, 'anthropic' );
+		$this->settings( array( 'openai_key' => self::OPENAI ) );
+		$this->settings( array( 'agent_provider' => 'openai' ) );
+		$this->assertSame( 'openai', Providers::choice()['provider'], 'the admin moved the agent after the upgrade' );
+
+		// Another request read the settings before the first one migrated, and gets the lock only now.
+		$fired = 0;
+		add_action(
+			'sigma_providers_migrated',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$reads = 0;
+		add_filter(
+			'option_' . Settings::OPTION,
+			static function ( $value ) use ( &$reads, $before ) {
+				return 1 === ++$reads ? $before : $value;
+			}
+		);
+		$this->assertFalse( Providers::maybe_migrate(), 'the read under the lock sees the migration done' );
+		$this->assertGreaterThanOrEqual( 2, $reads, 'it read the settings again under the lock' );
+		$this->assertSame( 0, $fired, 'no second migration' );
+		Settings::flush();
+		$this->assertSame( 'openai', Providers::choice()['provider'], 'the newer choice stands' );
+	}
+
+	public function test_a_key_saved_while_the_lock_is_held_still_gets_the_notice(): void {
+		$this->as_025(
+			array(
+				'provider'      => 'anthropic',
+				'anthropic_key' => self::ANTHROPIC,
+			)
+		);
+		$this->assertTrue( Providers::lock() );
+		$this->assertTrue( Providers::set_key( 'google', 'AIza-fixture-0000000000' ) );
+		$this->assertSame( '', Providers::migrated()['from'], 'the store started without the migration' );
+		global $wpdb;
+		$wpdb->delete( $wpdb->options, array( 'option_name' => Providers::LOCK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertTrue( Providers::maybe_migrate() );
+		$this->assertSame( '0.2.5', Providers::migrated()['from'], 'so the moved notice shows' );
+		$this->assertSame( self::ANTHROPIC, Providers::key( 'anthropic' ) );
+		$this->assertSame( 'AIza-fixture-0000000000', Providers::key( 'google' ) );
+	}
+
+	public function test_a_rekey_is_not_mistaken_for_a_0_2_5_change_after_a_downgrade(): void {
+		$before = $this->as_025(
+			array(
+				'provider'      => 'anthropic',
+				'anthropic_key' => self::ANTHROPIC,
+			)
+		);
+		$this->upgrade( $before, 'anthropic' );
+		$this->settings( array( 'anthropic_key' => 'sk-ant-fixture-2222222222-repl' ) ); // Replaced in 0.3.0.
+		Settings::rekey(); // Re-encrypts the 0.2.5 field too: same key, new bytes.
+
+		// Downgrade to 0.2.5 without touching the key, then upgrade again.
+		$downgraded = get_option( Settings::OPTION );
+		unset( $downgraded['choice_rev'], $downgraded['agent_provider'] );
+		update_option( Settings::OPTION, $downgraded, true );
+		Settings::flush();
+		$this->assertTrue( Providers::maybe_migrate() );
+		$this->assertSame( 'sk-ant-fixture-2222222222-repl', Providers::key( 'anthropic' ), 'the key replaced in 0.3.0 stays' );
+	}
+
+	public function test_the_settings_route_refuses_a_provider_that_is_not_set_up(): void {
+		$this->settings( array( 'anthropic_key' => self::ANTHROPIC ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$response = $this->rest( 'POST', '/admin/settings', array( 'agent_provider' => 'mistral' ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'agent_provider', $response->get_data()['data']['field'] );
 	}
 
 	public function test_a_new_key_never_changes_the_0_2_5_field(): void {

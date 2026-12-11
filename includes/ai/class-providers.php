@@ -457,19 +457,27 @@ final class Providers {
 			return false; // Another request is migrating; until it is done every read falls back to the 0.2.5 fields.
 		}
 		try {
-			$store = self::store();
-			if ( null === $store ) {
+			// Read again under the lock: a request that read before another one migrated and released the
+			// lock must not migrate a second time with its stale copy (it would undo a newer choice).
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( Settings::OPTION, 'options' );
+			wp_cache_delete( self::OPTION, 'options' );
+			Settings::flush();
+			self::flush();
+			$settings = get_option( Settings::OPTION, null );
+			if ( ! is_array( $settings ) || (int) ( $settings['choice_rev'] ?? 0 ) >= 1 ) {
+				return false;
+			}
+			$store = self::recopy( self::store() ?? self::base_store( $settings ), $settings );
+			if ( ! isset( $store['migrated'] ) ) {
+				// Also when a key saved while the lock was held started the store: the notice still shows.
 				$from              = (string) get_option( self::VERSION_OPTION, '' );
-				$store             = self::base_store( $settings );
 				$store['migrated'] = array(
 					'from' => '' !== $from ? $from : 'unknown',
 					'at'   => time(),
 				);
-				add_option( self::OPTION, $store, '', false ); // A race loses here, and both wrote the same bytes.
-			} else {
-				self::recopy( $store, $settings );
 			}
-			self::flush();
+			self::put( $store );
 			$old                        = (string) ( $settings['provider'] ?? Settings::defaults()['provider'] );
 			$settings['agent_provider'] = in_array( $old, self::LEGACY_CHOICES, true ) ? $old : Settings::defaults()['provider'];
 			$settings['choice_rev']     = 1;
@@ -536,9 +544,9 @@ final class Providers {
 	 *
 	 * @param array<string, mixed> $store    Store.
 	 * @param array<string, mixed> $settings Stored settings.
+	 * @return array<string, mixed> The store, with the changed keys copied.
 	 */
-	private static function recopy( array $store, array $settings ): void {
-		$changed = false;
+	private static function recopy( array $store, array $settings ): array {
 		foreach ( self::LEGACY as $id ) {
 			$enc = (string) ( $settings[ $id . '_key_enc' ] ?? '' );
 			if ( md5( $enc ) === (string) ( $store['copied'][ $id ] ?? '' ) ) {
@@ -549,11 +557,8 @@ final class Providers {
 				'key_last4' => (string) ( $settings[ $id . '_key_last4' ] ?? '' ),
 			);
 			$store['copied'][ $id ] = md5( $enc );
-			$changed                = true;
 		}
-		if ( $changed ) {
-			self::put( $store );
-		}
+		return $store;
 	}
 
 	/**
@@ -565,7 +570,17 @@ final class Providers {
 		if ( null === $store ) {
 			return;
 		}
-		$changed = false;
+		$changed  = false;
+		$settings = get_option( Settings::OPTION, array() );
+		foreach ( self::LEGACY as $id ) {
+			// Settings::rekey() re-encrypted the 0.2.5 field: it is the same key, not a change made by 0.2.5,
+			// so recopy() must not take it over a key replaced in 0.3.x.
+			$enc = is_array( $settings ) ? (string) ( $settings[ $id . '_key_enc' ] ?? '' ) : '';
+			if ( isset( $store['copied'][ $id ] ) && md5( $enc ) !== $store['copied'][ $id ] ) {
+				$store['copied'][ $id ] = md5( $enc );
+				$changed                = true;
+			}
+		}
 		foreach ( (array) $store['items'] as $id => $item ) {
 			$plain = empty( $item['key_enc'] ) ? '' : Settings::decrypt( (string) $item['key_enc'] );
 			if ( '' !== $plain ) {
@@ -829,7 +844,14 @@ final class Providers {
 	 * @return array{provider: string, model: string}
 	 */
 	public static function choice(): array {
-		$id = (int) Settings::get( 'choice_rev' ) >= 1 ? (string) Settings::get( 'agent_provider' ) : (string) Settings::get( 'provider' );
+		if ( (int) Settings::get( 'choice_rev' ) >= 1 ) {
+			$id = (string) Settings::get( 'agent_provider' );
+		} else {
+			$id = (string) Settings::get( 'provider' );
+			if ( ! is_array( get_option( Settings::OPTION, null ) ) && ! self::configured( $id ) ) {
+				$id = ''; // A fresh site: no provider until one is set up (the empty state), unless a constant, Connectors or the filter gives the default one a key.
+			}
+		}
 		return array(
 			'provider' => $id,
 			'model'    => Settings::model( $id ),
@@ -846,7 +868,7 @@ final class Providers {
 		if ( 'mock' === $id ) {
 			return Settings::provider_allowed( 'mock' ) ? '' : 'provider_not_allowed';
 		}
-		if ( '' === $id || ! self::exists( $id ) ) {
+		if ( '' === $id || ! self::exists( $id ) || ! self::has_driver( $id ) ) {
 			return 'no_provider';
 		}
 		if ( self::configured( $id ) ) {
@@ -856,6 +878,16 @@ final class Providers {
 			return '';
 		}
 		return self::needs_key( $id ) && '' === self::key( $id ) && ( ! self::is_compat( $id ) || '' !== self::profile( $id )['base_url'] ) ? 'no_key' : 'no_provider';
+	}
+
+	/**
+	 * Whether Sigma has a driver for a provider. Until the Google and OpenAI-compatible drivers land
+	 * (PR 2), only Anthropic and OpenAI: another id must never reach client()'s Anthropic default.
+	 *
+	 * @param string $id Provider id.
+	 */
+	public static function has_driver( string $id ): bool {
+		return in_array( $id, self::LEGACY, true );
 	}
 
 	/**

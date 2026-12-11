@@ -819,7 +819,14 @@ Instructions:
 	 * @return array<string, mixed>|\WP_Error The saved settings, or the first error.
 	 */
 	public static function update( array $input ) {
-		$clean = self::sanitize( $input, self::all() );
+		$current = self::all();
+		if ( ! is_array( get_option( self::OPTION, null ) ) ) {
+			// A fresh site (§21.3): nothing to carry over, so its first save does not pick Anthropic for the
+			// agent (the empty state), unless a wp-config, Connectors or filter key already sets it up.
+			$current['agent_provider'] = AI\Providers::choice()['provider'];
+			$current['choice_rev']     = 1;
+		}
+		$clean = self::sanitize( $input, $current );
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
@@ -889,7 +896,8 @@ Instructions:
 			if ( ! self::provider_allowed( $provider ) ) {
 				return self::error( 'provider', __( 'Unknown AI provider.', 'sigma' ) );
 			}
-			// The 0.3.x alias: a new value moves the agent too; an echoed old value changes nothing.
+			// The 0.3.x alias: a new value moves the agent too; an echoed old value changes nothing. Not
+			// checked with Providers::configured(), as in 0.2.5: a provider without a key shows no_key.
 			if ( (string) ( $current['provider'] ?? '' ) !== $provider && ! array_key_exists( 'agent_provider', $input ) ) {
 				$out['agent_provider'] = $provider;
 			}
