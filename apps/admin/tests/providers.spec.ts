@@ -474,3 +474,61 @@ test( 'the failed preview card has no close button on a wide screen', async ( { 
 	await expect( card.locator( '.preview-loading__close' ) ).toHaveCount( 1 );
 	await expect( card.locator( '.preview-loading__close' ) ).toBeHidden();
 } );
+
+test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', () => {
+	test( 'Ollama (no key): saved, then removed; it goes back to the Add list @mobile', async ( { page } ) => {
+		await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
+		await page.getByRole( 'button', { name: 'Add provider' } ).click();
+		await choose( page, '#da-add-provider', /^Ollama/ );
+		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+		await expect( page.locator( '.toast' ) ).toContainText( 'Ollama (this server) saved.' );
+		const r = row( page, 'ollama' );
+		await r.getByRole( 'button', { name: 'Remove provider' } ).click();
+		const dialog = page.getByRole( 'dialog', { name: 'Remove Ollama (this server)?' } );
+		await expect( dialog ).toContainText( 'Its saved address, models and last test are deleted from this site.' );
+		await expect( dialog ).not.toContainText( 'wp-config.php' ); // no key to mention
+		await dialog.getByRole( 'button', { name: 'Remove' } ).click();
+		await expect( r ).toHaveCount( 0 );
+		await expect( page.locator( '.toast' ) ).toContainText( 'Ollama (this server) removed.' );
+		await expect( page.locator( '#da-add-open' ) ).toBeFocused();
+		expect( ( await calls( page, /DELETE/ ) ).map( ( c ) => c.call ) ).toEqual( [ 'DELETE /sigma/v1/admin/providers/ollama' ] );
+		await page.locator( '#da-add-open' ).click();
+		await page.locator( '#da-add-provider' ).click();
+		await expect( page.getByRole( 'option', { name: /^Ollama/ } ) ).toHaveCount( 1 );
+	} );
+
+	test( 'the agent\'s provider: Remove provider shows the in-use block, no dialog, nothing deleted', async ( { page } ) => {
+		await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
+		const a = row( page, 'anthropic' );
+		await a.locator( '.prow__btn' ).click();
+		await a.getByRole( 'button', { name: 'Remove provider' } ).click();
+		await expect( a.locator( '[data-in-use]' ) ).toContainText( 'Anthropic (Claude) can\'t be removed while the AI agent uses it.' );
+		await expect( page.getByRole( 'dialog' ) ).toHaveCount( 0 );
+		expect( await calls( page, /DELETE/ ) ).toEqual( [] );
+	} );
+
+	test( 'a key in wp-config.php: Remove clears the last test; the row stays "From wp-config.php" with no Remove', async ( { page } ) => {
+		await page.goto( '/?screen=settings&providers=upgraded&constkey=openai#api-providers' );
+		const r = row( page, 'openai' );
+		await r.locator( '.prow__btn' ).click();
+		await r.getByRole( 'button', { name: 'Remove provider' } ).click();
+		const dialog = page.getByRole( 'dialog', { name: 'Remove OpenAI?' } );
+		await expect( dialog ).toContainText( 'A key in wp-config.php or WordPress Connectors stays where it is.' );
+		await dialog.getByRole( 'button', { name: 'Remove' } ).click();
+		await expect( page.locator( '.toast' ) ).toContainText( 'The saved OpenAI settings were removed. Its key from outside Sigma still works.' );
+		await expect( r ).toHaveCount( 1 );
+		await expect( page.locator( '#da-prow-openai' ) ).toBeFocused();
+		await expect( r.locator( '.prow__meta' ) ).not.toContainText( 'Tested' );
+		await r.locator( '.prow__btn' ).click();
+		await expect( r ).toContainText( 'wp-config.php' );
+		await expect( r.getByRole( 'button', { name: 'Remove provider' } ) ).toHaveCount( 0 );
+	} );
+
+	test( 'a key only in wp-config.php, never tested: no Remove provider', async ( { page } ) => {
+		await page.goto( '/?screen=settings&providers=constant#api-providers' );
+		const a = row( page, 'anthropic' );
+		await a.locator( '.prow__btn' ).click();
+		await expect( a ).toContainText( 'wp-config.php' );
+		await expect( a.getByRole( 'button', { name: 'Remove provider' } ) ).toHaveCount( 0 );
+	} );
+} );
