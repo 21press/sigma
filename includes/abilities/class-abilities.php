@@ -75,7 +75,7 @@ final class Abilities {
 	}
 
 	/**
-	 * Agent access for Settings → Advanced: on or off after the constant, how many abilities Sigma
+	 * Agent access for Sigma → MCP Access: on or off after the constant, how many abilities Sigma
 	 * registers when on, and the constant's value (null when not defined).
 	 *
 	 * @return array{enabled: bool, count: int, forced: bool|null}

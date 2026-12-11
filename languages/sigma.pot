@@ -2695,7 +2695,7 @@ msgid "Secrets are write-only: use sigma/set-secret."
 msgstr ""
 
 #: includes/services/class-settings-service.php:318
-msgid "Agent access can only be changed by an administrator in Settings → Advanced."
+msgid "Agent access can only be changed by an administrator in Sigma → MCP Access."
 msgstr ""
 
 #: includes/services/class-settings-service.php:351

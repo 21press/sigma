@@ -1,14 +1,28 @@
 # Changelog
 
-## 0.3.0 (2026-12-09)
+## 0.3.0 (unreleased)
+
+**API Providers: set up as many AI providers as you want**
+- A new **API Providers** tab under Settings. Add Anthropic, OpenAI, Google (Gemini), OpenRouter, Mistral, xAI, Perplexity, Azure OpenAI, Ollama or LM Studio on your own server, and any number of **Custom** OpenAI-compatible services. Each one has its own key (stored encrypted, shown only as its last 4 characters), **Test connection** (one tiny request, with the result kept until the key or the address changes) and, for the OpenAI-compatible ones, **Load models**.
+- **AI agent → Connection** now only picks one of the providers you set up, and a model.
+- **Upgrading from 0.2.x changes nothing.** Your provider, key and model carry over with no action: they show up as set up and picked, and a one-time notice says "Your AI provider moved to Settings → API Providers. Nothing changed." Keys are copied byte for byte, and the 0.2.5 fields stay as they were, so going back to 0.2.5 still works.
+- A provider the bot uses can't be removed: pick another one first. Changing a provider's address clears its saved key, so a key never goes to a new server. A base URL must be https, or http only for this server.
+- New wp-config keys: `SIGMA_GOOGLE_KEY`, `SIGMA_OPENROUTER_KEY`, `SIGMA_MISTRAL_KEY`, `SIGMA_XAI_KEY`, `SIGMA_PERPLEXITY_KEY` and `SIGMA_AZURE_KEY` (with `SIGMA_AZURE_HOST` to pin it to your resource). On WordPress 7.0+, keys set in WordPress Connectors are used for Anthropic, OpenAI and Google.
+- Models without a Sigma price (most OpenAI-compatible ones) count their tokens at an estimated cost of 0. A model whose context is too small says so, and how to fix it.
+- **readme.txt** lists each provider under External services.
+
+**MCP Access: its own page**
+- Agent access has its own page, **Sigma → MCP Access**. The switch saves at once. The page lists every ability by category with Read-only, Changes data and Deletes badges, and says whether the Delta theme's gateway or the MCP Adapter is on the site.
+- The settings save bar stays at the bottom of the window on short tabs too, with **Save changes** and **Discard** on the left.
 
 **Agent-first: every feature is a WordPress ability**
-- 34 abilities in the `sigma/` namespace, in 8 categories, cover everything Settings, Knowledge and Conversations do. That includes reading and changing every setting, the knowledge base, conversations (delete included), the AI instructions and a live preview, mail checks, the team and usage. Delta's MCP gateway, the WordPress MCP Adapter and core's `/wp-abilities/v1` REST pick them up. Sigma adds no MCP server and no login of its own: an agent acts as the WordPress user it signed in as.
-- Secrets are write-only: `sigma/set-secret` sets or clears an API key, the SMTP password or the Turnstile secret, and nothing ever returns them.
+- 40 abilities in the `sigma/` namespace, in 8 categories, cover everything Settings, Knowledge and Conversations do. That includes reading and changing every setting, the knowledge base, conversations (delete included), the AI instructions and a live preview, mail checks, the team and usage. Delta's MCP gateway, the WordPress MCP Adapter and core's `/wp-abilities/v1` REST pick them up. Sigma adds no MCP server and no login of its own: an agent acts as the WordPress user it signed in as.
+- Secrets are write-only: `sigma/update-provider` sets a provider's key, `sigma/set-secret` sets or clears the SMTP password, the Turnstile secret and (as aliases) the Anthropic and OpenAI keys, and nothing ever returns them.
+- Providers for agents: `sigma/list-providers`, `sigma/update-provider`, `sigma/add-custom-provider`, `sigma/remove-provider` (destructive), `sigma/test-provider` and `sigma/refresh-provider-models`. `sigma/update-settings` takes `agent_provider`, `google_model` and `provider_models`; `sigma/list-models` takes a provider id.
 - New for agents: `sigma/delete-conversations` (up to 100 at a time, marked destructive), `sigma/reset-settings` and `sigma/get-settings-schema`.
 - Limits per user: `sigma/ask-preview` 20 an hour (shared with Settings' live preview) and test emails 5 an hour (the Send test email button too), only to the configured support address.
-- Agent access is on by default. Turn it off under Settings → Advanced or with `SIGMA_ABILITIES` in wp-config.php. Agents can't turn it back on.
-- Developers: the logic behind the admin REST moved into `includes/services/`, shared by the REST controllers and the abilities. `Settings::schema()` describes every setting once. The new `sigma_ability_executed` action fires after each ability.
+- Agent access is on by default. Turn it off under Sigma → MCP Access or with `SIGMA_ABILITIES` in wp-config.php. Agents can't turn it back on.
+- Developers: the logic behind the admin REST moved into `includes/services/`, shared by the REST controllers and the abilities. `Settings::schema()` describes every setting once. The new `sigma_ability_executed` action fires after each ability, with every `key` redacted. New admin routes: `/admin/providers*` and `GET /admin/abilities`; the settings section `advanced` is now `mcp`.
 
 **Fixes**
 - Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.
