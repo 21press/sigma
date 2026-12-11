@@ -11,6 +11,8 @@
 - New wp-config keys: `SIGMA_GOOGLE_KEY`, `SIGMA_OPENROUTER_KEY`, `SIGMA_MISTRAL_KEY`, `SIGMA_XAI_KEY`, `SIGMA_PERPLEXITY_KEY` and `SIGMA_AZURE_KEY` (with `SIGMA_AZURE_HOST` to pin it to your resource). On WordPress 7.0+, keys set in WordPress Connectors are used for Anthropic, OpenAI and Google.
 - Models without a Sigma price (most OpenAI-compatible ones) count their tokens at an estimated cost of 0. A model whose context is too small says so, and how to fix it.
 - **readme.txt** lists each provider under External services.
+- **OpenRouter:** Load models keeps each model's lowest reasoning setting, and every request sends it: OpenRouter's `reasoning` with `effort` `none` (or the lowest effort a model that always reasons accepts) and `exclude`. So a model that reasons by default no longer spends the whole answer on thinking and sends no text. If you loaded models before this version, load them again.
+- No request holds an empty instruction part or an empty turn, and an OpenAI-compatible service gets one system message (Mistral, Perplexity and local servers refuse more).
 - Anthropic's list adds **Claude Fable 5.2** (most capable, highest cost: $8 / $40 per million tokens); Opus 5.5 is now labelled "advanced". Haiku 5.5 stays the default.
 
 **MCP Access: its own page**

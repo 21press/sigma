@@ -12,6 +12,7 @@ namespace TwentyOnePress\Sigma\Services;
 
 use TwentyOnePress\Sigma\AI\Anthropic_Provider;
 use TwentyOnePress\Sigma\AI\Answer;
+use TwentyOnePress\Sigma\AI\OpenAI_Provider;
 use TwentyOnePress\Sigma\AI\Prompt;
 use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Pricing;
@@ -458,7 +459,12 @@ final class Providers_Service {
 		} else {
 			foreach ( (array) ( $data['data'] ?? array() ) as $m ) {
 				if ( is_array( $m ) ) {
-					$out[] = self::model_row( (string) ( $m['id'] ?? '' ), (string) ( $m['display_name'] ?? $m['name'] ?? '' ), (int) ( $m['context_length'] ?? 0 ) );
+					$row = self::model_row( (string) ( $m['id'] ?? '' ), (string) ( $m['display_name'] ?? $m['name'] ?? '' ), (int) ( $m['context_length'] ?? 0 ) );
+					// OpenRouter: the lowest reasoning effort the model accepts, sent with each request (see OpenAI_Provider).
+					if ( $row && 'openrouter' === Providers::preset_of( $id ) && '' !== OpenAI_Provider::openrouter_effort( $m ) ) {
+						$row['reasoning'] = OpenAI_Provider::openrouter_effort( $m );
+					}
+					$out[] = $row;
 				}
 			}
 		}
