@@ -240,10 +240,11 @@ export function LivePreview( { s, data, visible, realAi = false, instructions = 
 		};
 	}, [ visible ] );
 
+	// Above the Settings save bar while it shows (--save-bar-height, §21.11), so it never covers Save on a phone.
 	if ( ! visible || status === 'ready' ) return null;
 	const side = s.position === 'left' ? 'left' : 'right';
 	return (
-		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `${ Math.max( 0, s.offset_y ) }px` } } role="status">
+		<div className={ `preview-loading card preview-loading--${ side }` } style={ { [ side ]: `${ Math.max( 0, s.offset_x ) }px`, bottom: `calc(${ Math.max( 0, s.offset_y ) }px + var(--save-bar-height, 0px))` } } role="status">
 			{ status === 'loading' ? (
 				<>
 					<span className="spinner spinner--sm" aria-hidden="true" />
