@@ -13,7 +13,7 @@ import { del, errorText, get, post, type ApiError } from './api';
 import { ADD_HINT, ADD_LABEL, ProviderMark, isCustom, isNative, labelOf, priceNote } from './Providers';
 import { Select, modelOptions } from './Select';
 import type { ProviderConnection, ProviderInfo, ProviderKey, ProviderModel, ProviderTest, ProviderUse } from './types';
-import { Icon, LoadError, Modal, Notice, Row, SkeletonRows, Spinner } from './ui';
+import { Icon, LoadError, Modal, Notice, ResultNotice, Row, SkeletonRows, Spinner, type ActionResult } from './ui';
 
 type Connection = Required< Pick< ProviderConnection, 'base_url' | 'api_version' | 'deployment' | 'name' > >;
 const NO_CONNECTION: Connection = { base_url: '', api_version: '', deployment: '', name: '' };
@@ -150,7 +150,14 @@ function StatusBadge( { info }: { info: ProviderInfo } ) {
  * Set-up providers are rows that open one at a time; "Add provider" offers the rest. `dirty` is shared with the
  * Settings screen, which asks before another tab replaces this one; `onChanged` reloads the AI agent's picker list.
  */
-export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: string ) => void; dirty: MutableRefObject< boolean >; onChanged: () => void } ) {
+export function ProvidersTab( { dirty, onChanged }: { dirty: MutableRefObject< boolean >; onChanged: () => void } ) {
+	// Results in place (owner, 0.3.0): each row's under its buttons; one for a provider that left the list, by Add provider.
+	const [ results, setResults ] = useState< Record< string, ActionResult > >( {} );
+	const [ listResult, setListResult ] = useState< ActionResult >( null );
+	const putResult = ( id: string, result: ActionResult ) => {
+		setListResult( null );
+		setResults( ( m ) => ( { ...m, [ id ]: result } ) );
+	};
 	const [ list, setList ] = useState< ProviderInfo[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -190,7 +197,7 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 		return () => window.removeEventListener( 'beforeunload', warn );
 	}, [] );
 	// One draft object for the whole screen: the card resets its fields when `info.connection` changes, so a fresh
-	// object on every render (a toast going away, a list update) wiped what the admin was typing into a new Custom entry.
+	// object on every render (a result showing, a list update) wiped what the admin was typing into a new Custom entry.
 	const draftCustom = useMemo( newCustom, [] );
 	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? { ...p, ...item } : p ) ) );
 	const current = adding === NEW_CUSTOM ? draftCustom : list?.find( ( p ) => p.id === ( adding ?? open ) );
@@ -213,6 +220,8 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 			names={ ( list ?? [] ).filter( ( x ) => x.id !== p.id ).map( labelOf ) }
 			isNew={ isNew }
 			savedNote={ savedNote === p.id }
+			result={ results[ p.id ] ?? null }
+			onResult={ ( result ) => putResult( p.id, result ) }
 			onDirty={ ( d ) => ( dirty.current = d ) }
 			onCancel={ () =>
 				guard( () => {
@@ -223,10 +232,11 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 				} )
 			}
 			onSaved={ ( item, text ) => {
-				setToast( text );
 				dirty.current = false;
 				onChanged();
 				if ( ( p.id as string ) === NEW_CUSTOM ) {
+					putResult( NEW_CUSTOM, null );
+					putResult( item.id, { kind: 'success', text } );
 					// The server named it custom-<n>: a new row, open, with the next step.
 					setList( ( l ) => [ ...( l ?? [] ), item ] );
 					setAdding( null );
@@ -237,6 +247,11 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 				}
 				replace( item );
 				const now = { ...p, ...item };
+				if ( isSetUp( now ) || isNew ) putResult( p.id, { kind: 'success', text } );
+				else {
+					putResult( p.id, null );
+					setListResult( { kind: 'success', text } ); // its row goes: the result shows by Add provider
+				}
 				if ( isNew && isSetUp( now ) ) {
 					setAdding( null );
 					setOpen( p.id );
@@ -252,35 +267,27 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 			onRemoved={ ( after ) => {
 				onChanged();
 				leave();
-				setOpen( null );
 				setSavedNote( null );
 				// A Custom entry is deleted: its row goes. Any other provider is reset; its row stays only while a key
 				// from wp-config.php or Connectors still sets it up, otherwise it is back in the Add list.
 				if ( after ) replace( after );
 				else setList( ( l ) => ( l ?? [] ).filter( ( x ) => x.id !== p.id ) );
 				if ( after && isSetUp( after ) ) {
-					/* translators: %s: the provider's name. */
-					setToast( sprintf( __( 'The saved %s settings were removed. Its key from outside Sigma still works.', 'sigma' ), labelOf( p ) ) );
+					// The row stays open so the result shows under its buttons (owner, 0.3.0).
+					putResult( p.id, { kind: 'success', text: /* translators: %s: the provider's name. */ sprintf( __( 'The saved %s settings were removed. Its key from outside Sigma still works.', 'sigma' ), labelOf( p ) ) } );
 					setFocus( `da-prow-${ p.id }` );
 					return;
 				}
-				/* translators: %s: the provider's name. */
-				setToast( sprintf( __( '%s removed.', 'sigma' ), labelOf( p ) ) );
+				setOpen( null );
+				putResult( p.id, null );
+				setListResult( { kind: 'success', text: /* translators: %s: the provider's name. */ sprintf( __( '%s removed.', 'sigma' ), labelOf( p ) ) } );
 				setFocus( 'da-add-open' );
 			} }
 			onTested={ ( r ) => {
 				replace( { ...p, test: { ok: r.ok, at: new Date().toISOString(), code: r.code } } );
 				setSavedNote( null );
 				onChanged();
-				if ( r.ok && ! isNew ) {
-					// After Save + a passing Test the card closes to its row, focus on the row.
-					setOpen( null );
-					setToast(
-						/* translators: 1: provider name, 2: seconds, e.g. 0.8. */
-						sprintf( __( '%1$s is connected. It answered in %2$s s.', 'sigma' ), labelOf( p ), ( r.latency_ms / 1000 ).toLocaleString( undefined, { maximumFractionDigits: 1 } ) )
-					);
-					setFocus( `da-prow-${ p.id }` );
-				}
+				// The row stays open with the result under Test connection (owner, 0.3.0: results show where they happen).
 			} }
 		/>
 	);
@@ -450,6 +457,10 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 									</div>
 								)
 							) }
+							{ /* A provider that left the list (removed, or its key removed): its result, by Add provider. */ }
+							<div className="providers__result">
+								<ResultNotice result={ listResult } onDismiss={ () => setListResult( null ) } />
+							</div>
 						</div>
 					) }
 			</section>
@@ -494,6 +505,9 @@ type SectionProps = {
 	names: string[];
 	isNew: boolean;
 	savedNote: boolean;
+	/** The last action's result in this row, under its buttons. */
+	result: ActionResult;
+	onResult: ( result: ActionResult ) => void;
 	onDirty: ( dirty: boolean ) => void;
 	onCancel: () => void;
 	onSaved: ( item: ProviderInfo, text: string ) => void;
@@ -502,7 +516,7 @@ type SectionProps = {
 	onTested: ( r: ProviderTest ) => void;
 };
 
-function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, onSaved, onRemoved, onTested }: SectionProps ) {
+function ProviderSection( { info, names, isNew, savedNote, result, onResult, onDirty, onCancel, onSaved, onRemoved, onTested }: SectionProps ) {
 	const id = info.id as string;
 	const label = labelOf( info );
 	const custom = isCustom( id );
@@ -540,6 +554,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	const [ testModel, setTestModel ] = useState( '' );
 	const pickedModel = [ testModel, info.connection?.test_model ?? '' ].find( ( m ) => m && testable.some( ( x ) => x.id === m ) ) ?? testable[ 0 ]?.id ?? '';
 	const save = async ( body: Record< string, unknown >, text: string ): Promise< boolean > => {
+		onResult( null );
 		setBusy( true );
 		setError( '' );
 		setBlocked( null );
@@ -609,6 +624,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	};
 	/** A Custom entry is deleted whole (name, address and key); any other provider is reset to empty (§21.5). */
 	const removeEntry = async () => {
+		onResult( null );
 		setBusy( true );
 		setError( '' );
 		try {
@@ -682,15 +698,16 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 							)
 						) }
 						{ savedYet && ! native && ! azure && (
-							<LoadModels id={ id } info={ info } dirty={ dirty } onLoaded={ ( models ) => onSaved( { ...info, models }, /* translators: %s: number of models. */ sprintf( _n( '%s model loaded.', '%s models loaded.', models.length, 'sigma' ), models.length.toLocaleString() ) ) } />
+							<LoadModels id={ id } info={ info } dirty={ dirty } showCount={ ! result } onStart={ () => onResult( null ) } onFailed={ ( text ) => onResult( { kind: 'warning', text } ) } onLoaded={ ( models ) => onSaved( { ...info, models }, /* translators: %s: number of models. */ sprintf( _n( '%s model loaded.', '%s models loaded.', models.length, 'sigma' ), models.length.toLocaleString() ) ) } />
 						) }
-						{ savedYet && <TestButton id={ id } dirty={ dirty } onResult={ onTested } model={ native ? '' : pickedModel } needsModel={ ! native && ! azure && !! saved.base_url && ! pickedModel && ! info.connection?.test_model } /> }
+						{ savedYet && <TestButton id={ id } label={ label } dirty={ dirty } onStart={ () => onResult( null ) } onOutcome={ onResult } onResult={ onTested } model={ native ? '' : pickedModel } needsModel={ ! native && ! azure && !! saved.base_url && ! pickedModel && ! info.connection?.test_model } /> }
 						{ ! isNew && ( custom || info.removable ) && (
 							<button type="button" className="button button--link button--link-danger" onClick={ askRemoveEntry } disabled={ busy }>
 								{ __( 'Remove provider', 'sigma' ) }
 							</button>
 						) }
 					</div>
+					<ResultNotice result={ result } onDismiss={ () => onResult( null ) } />
 					<div className="provider__status" role="status" aria-live="polite">
 						{ savedNote && ! dirty && <Notice kind="info">{ __( 'Saved. Test the connection to finish.', 'sigma' ) }</Notice> }
 						{ error && <Notice kind="danger">{ error }</Notice> }
@@ -950,62 +967,71 @@ const TEST_CODES: Record< string, string > = {
  * One tiny request (≤ 16 tokens) with the saved key. A service sends the model picked to test with (the agent doesn't
  * have to use the provider yet); the built-ins test their default model. Unsaved changes must be saved first.
  */
-function TestButton( { id, dirty, model, needsModel, onResult }: { id: string; dirty: boolean; model: string; needsModel: boolean; onResult: ( r: ProviderTest ) => void } ) {
-	const [ state, setState ] = useState< { busy: boolean; result: ProviderTest | null; error: string } >( { busy: false, result: null, error: '' } );
+function TestButton( { id, label, dirty, model, needsModel, onStart, onOutcome, onResult }: { id: string; label: string; dirty: boolean; model: string; needsModel: boolean; onStart: () => void; onOutcome: ( r: ActionResult ) => void; onResult: ( r: ProviderTest ) => void } ) {
+	// The result (success or failure) shows in the row's result spot, under its buttons (owner, 0.3.0).
+	const [ busy, setBusy ] = useState( false );
+	const [ tested, setTested ] = useState( false );
 	const run = async () => {
-		setState( { busy: true, result: null, error: '' } );
+		onStart();
+		setBusy( true );
 		try {
 			const r = await post< ProviderTest >( `/admin/providers/${ id }/test`, model ? { model } : undefined );
-			setState( { busy: false, result: r, error: '' } );
+			setTested( true );
+			onOutcome(
+				r.ok
+					? {
+							kind: 'success',
+							text: /* translators: 1: provider name, 2: seconds, e.g. 0.8. */ sprintf( __( '%1$s is connected. It answered in %2$s s.', 'sigma' ), label, ( r.latency_ms / 1000 ).toLocaleString( undefined, { maximumFractionDigits: 1 } ) ),
+					  }
+					: { kind: 'danger', text: TEST_CODES[ r.code ] ?? ( r.code === 'bad_model' ? r.message : /* translators: 1: error code, 2: message. */ sprintf( __( 'The provider refused: %1$s %2$s', 'sigma' ), r.code, r.message ) ) }
+			);
 			// Only a request that was made counts (no key, no address: nothing recorded, as on the server).
 			if ( r.ok || ! ( TEST_CODES[ r.code ] || r.code === 'bad_model' ) ) onResult( r );
 		} catch ( e ) {
-			setState( { busy: false, result: null, error: errorText( e ) } );
+			onOutcome( { kind: 'danger', text: errorText( e ) } );
+		} finally {
+			setBusy( false );
 		}
 	};
-	const r = state.result;
 	return (
 		<>
-			<button type="button" className="button" disabled={ state.busy || dirty } onClick={ run } title={ __( 'Sends one very short question with the saved settings. It costs a fraction of a cent.', 'sigma' ) }>
-				{ state.busy ? __( 'Testing…', 'sigma' ) : __( 'Test connection', 'sigma' ) }
+			<button type="button" className="button" disabled={ busy || dirty } onClick={ run } title={ __( 'Sends one very short question with the saved settings. It costs a fraction of a cent.', 'sigma' ) }>
+				{ busy ? __( 'Testing…', 'sigma' ) : __( 'Test connection', 'sigma' ) }
 			</button>
-			{ state.busy && <Spinner /> }
+			{ busy && <Spinner /> }
 			{ dirty && <span className="setting__note">{ __( 'Save your changes first.', 'sigma' ) }</span> }
-			{ needsModel && ! dirty && ! r && <span className="badge">{ __( 'Load models to test', 'sigma' ) }</span> }
-			<span className="provider__result" role="status">
-				{ r && r.ok && <Notice kind="success">{ /* translators: %s: milliseconds. */ sprintf( __( 'Connected. The provider answered in %s ms.', 'sigma' ), String( r.latency_ms ) ) }</Notice> }
-				{ r && ! r.ok && <Notice kind="danger">{ TEST_CODES[ r.code ] ?? ( r.code === 'bad_model' ? r.message : /* translators: 1: error code, 2: message. */ sprintf( __( 'The provider refused: %1$s %2$s', 'sigma' ), r.code, r.message ) ) }</Notice> }
-				{ state.error && <Notice kind="danger">{ state.error }</Notice> }
-			</span>
+			{ needsModel && ! dirty && ! tested && <span className="badge">{ __( 'Load models to test', 'sigma' ) }</span> }
 		</>
 	);
 }
 
 /** A service's model list, for the agent's picker (every preset and Custom entry). Azure lists none. */
-function LoadModels( { id, info, dirty, onLoaded }: { id: string; info: ProviderInfo; dirty: boolean; onLoaded: ( models: ProviderModel[] ) => void } ) {
-	const [ state, setState ] = useState( { busy: false, error: '' } );
+function LoadModels( { id, info, dirty, showCount, onStart, onFailed, onLoaded }: { id: string; info: ProviderInfo; dirty: boolean; showCount: boolean; onStart: () => void; onFailed: ( text: string ) => void; onLoaded: ( models: ProviderModel[] ) => void } ) {
+	const [ busy, setBusy ] = useState( false );
 	const run = async () => {
-		setState( { busy: true, error: '' } );
+		onStart();
+		setBusy( true );
 		try {
 			const r = await post< { models: ProviderModel[] } >( `/admin/providers/${ id }/models/refresh` );
-			setState( { busy: false, error: '' } );
 			onLoaded( Array.isArray( r?.models ) ? r.models : [] );
 		} catch ( e ) {
-			setState( { busy: false, error: errorText( e ) } );
+			onFailed( errorText( e ) );
+		} finally {
+			setBusy( false );
 		}
 	};
 	const count = info.models?.length ?? 0;
 	return (
 		<>
-			<button type="button" className="button" disabled={ state.busy || dirty || ! info.connection?.base_url } onClick={ run }>
-				{ state.busy ? __( 'Loading…', 'sigma' ) : __( 'Load models', 'sigma' ) }
+			<button type="button" className="button" disabled={ busy || dirty || ! info.connection?.base_url } onClick={ run }>
+				{ busy ? __( 'Loading…', 'sigma' ) : __( 'Load models', 'sigma' ) }
 			</button>
-			{ count > 0 && ! state.error && (
+			{ /* How many are loaded, while no result of an action shows under the buttons (that says it then). */ }
+			{ count > 0 && showCount && (
 				<span className="setting__note" title={ info.models?.map( ( m ) => `${ m.id } (${ priceNote( m ) })` ).join( '\n' ) }>
 					{ /* translators: %s: number of models. */ sprintf( _n( '%s model loaded.', '%s models loaded.', count, 'sigma' ), count.toLocaleString() ) }
 				</span>
 			) }
-			{ state.error && <Notice kind="warning">{ state.error }</Notice> }
 		</>
 	);
 }

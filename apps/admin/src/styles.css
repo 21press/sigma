@@ -108,11 +108,11 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 
 
 /*
- * Notices and toasts without the coloured left stripe (owner, 0.1.6). Alpha draws a 4px left accent;
+ * Notices without the coloured left stripe (owner, 0.1.6). Alpha draws a 4px left accent;
  * here the border is the same 1px all round, in the tone colour at low strength, keeping the soft tinted
  * background, the icon and the radius. Upstream fix belongs in 21press/alpha (alpha.css is generated).
  */
-.sigma-admin.sigma-admin :is(.notice, .toast) {
+.sigma-admin.sigma-admin .notice {
 	--tone: var(--color-action-primary);
 	border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--color-border-default));
 }
@@ -127,11 +127,11 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 /* wp-admin styles a notice's <p> (margins, its own grey text): inside Sigma it reads like the rest of the app. */
 .sigma-admin.sigma-admin .notice > p { margin: 0; padding: 0; color: inherit; font-size: inherit; line-height: inherit; }
 
-.sigma-admin.sigma-admin :is(.notice--success, .toast--success) { --tone: var(--color-success); }
+.sigma-admin.sigma-admin .notice--success { --tone: var(--color-success); }
 
-.sigma-admin.sigma-admin :is(.notice--warning, .toast--warning) { --tone: var(--color-warning); }
+.sigma-admin.sigma-admin .notice--warning { --tone: var(--color-warning); }
 
-.sigma-admin.sigma-admin :is(.notice--danger, .toast--danger) { --tone: var(--color-danger); }
+.sigma-admin.sigma-admin .notice--danger { --tone: var(--color-danger); }
 
 .sigma-admin.sigma-admin .notice--success { background: var(--color-success-soft); }
 
@@ -171,13 +171,6 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 
 .sigma-admin.sigma-admin .knowledge__notice {
 	padding: 0 var(--space-lg) var(--space-md);
-}
-
-.sigma-admin.sigma-admin .knowledge__toast {
-	position: fixed;
-	inset-block-end: var(--space-lg);
-	inset-inline-end: var(--space-lg);
-	z-index: 110;
 }
 
 .sigma-admin.sigma-admin .knowledge__delete {
@@ -452,7 +445,18 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .providers__list { display: flex; flex-direction: column; border-top: 1px solid var(--color-border-default); }
 .sigma-admin.sigma-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider) { padding: var(--space-md) var(--space-lg); }
 .sigma-admin.sigma-admin :is(.prow, .providers__add) + :is(.prow, .providers__add) { border-top: 1px solid var(--color-border-default); }
-.sigma-admin.sigma-admin .prow--open { box-shadow: inset 3px 0 0 var(--color-action-primary); }
+/* RULE (owner, 0.3.0): a coloured edge on one side of a rounded element is a straight, square-ended bar (a pseudo-element, no radius) that stops --radius-card short of each corner and sits at inline-start, so it mirrors in RTL; never an inset shadow or a one-sided border that bends with the corner. */
+.sigma-admin.sigma-admin .prow--open { position: relative; }
+.sigma-admin.sigma-admin .prow--open::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 0;
+	inset-block: var(--radius-card);
+	width: 3px;
+	border-radius: 0;
+	background: var(--color-action-primary);
+	pointer-events: none;
+}
 .sigma-admin.sigma-admin .prow__btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 6px var(--space-sm); align-items: center; width: 100%; margin: 0; padding: var(--space-md) var(--space-lg); border: 0; border-radius: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: var(--text-lg); text-align: start; cursor: pointer; }
 .sigma-admin.sigma-admin .prow__btn:hover { background: var(--color-bg-subtle); }
 .sigma-admin.sigma-admin .prow__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
@@ -588,7 +592,7 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .mcp__url { overflow-wrap: anywhere; }
 .sigma-admin.sigma-admin .mcp__list-head { display: flex; align-items: center; gap: var(--space-sm); }
 .sigma-admin.sigma-admin .mcp__category + .mcp__category { margin-top: var(--space-sm); }
-.sigma-admin.sigma-admin .mcp__category-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-sm); }
 .sigma-admin.sigma-admin .mcp__category-head > .panel__chevron { margin-inline-start: auto; align-self: center; }
 .sigma-admin.sigma-admin .mcp__category-sum { font-weight: 400; font-size: var(--text-md); color: var(--color-text-secondary); }
 .sigma-admin.sigma-admin .mcp__ability-desc code { font-size: 0.92em; }
@@ -610,3 +614,20 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .badge--count::before { display: none; }
 /* DSGN #17: the row meta's separator never dangles at the end of a wrapped line on a phone. */
 @media (max-width: 480px) { .sigma-admin.sigma-admin .prow__sep { display: none; } .sigma-admin.sigma-admin .prow__meta { column-gap: var(--space-md); } }
+
+/* An action's result in place (ResultNotice, owner 0.3.0): the wrapper adds no box; an empty live region stays in the
+   accessibility tree (so the next result is announced) but takes no room. */
+.sigma-admin.sigma-admin .result { display: contents; }
+.sigma-admin.sigma-admin .result__slot:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sigma-admin.sigma-admin .providers__result:has(.notice) { padding: 0 var(--space-lg) var(--space-md); }
+/* "Save changes" done: the bar says so with a check for about 3 s, then hides. */
+.sigma-admin.sigma-admin .save-bar__message--saved { color: var(--color-text-primary); font-weight: 600; }
+.sigma-admin.sigma-admin .save-bar__message--saved .icon { color: var(--color-success); }
+/* A heading with a count or chip beside it (owner, 0.3.0): one row, centred; the heading's own bottom margin would
+   sit inside the row and lift its text above the chip's centre. */
+.sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) { align-items: center; }
+.sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) > :is(h2, h3, h4) { margin: 0; }
+/* An action's result: the × stays beside the text on a phone too, at the first line. */
+.sigma-admin.sigma-admin .notice[data-result] .app-notice { flex-wrap: nowrap; align-items: flex-start; }
+.sigma-admin.sigma-admin .notice[data-result] .app-notice__text { flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin .notice[data-result] .app-notice__dismiss { margin-block: -4px; }
