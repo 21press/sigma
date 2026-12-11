@@ -64,10 +64,12 @@ export function SettingsScreen() {
 	const savedStatus = useRef< HTMLSpanElement >( null );
 	const lastField = useRef< HTMLElement | null >( null );
 	const focusAfterSave = useRef( false );
+	const savedByKeyboard = useRef( false );
 	useEffect( () => {
 		if ( ! focusAfterSave.current ) return;
 		if ( saved ) {
-			savedStatus.current?.focus();
+			// Firefox doesn't count focus moved by script as :focus-visible; say so when the save came from the keyboard.
+			savedStatus.current?.focus( { focusVisible: savedByKeyboard.current } as FocusOptions );
 			return;
 		}
 		focusAfterSave.current = false;
@@ -253,16 +255,16 @@ export function SettingsScreen() {
 					{ /* Always in the bar, empty until a save, so screen readers announce it when it fills (WPD, 0.3.0). */ }
 					<span className="save-bar__saved" role="status" tabIndex={ -1 } ref={ savedStatus }>
 						{ ! dirty && (
-							<>
+							<span className="save-bar__saved-msg">
 								<Icon name="check" />
 								{ __( 'Changes saved.', 'sigma' ) }
-							</>
+							</span>
 						) }
 					</span>
 					{ /* After a save the usual content stays, hidden, so the bar keeps its height at every width (DSGN, 0.3.0). */ }
 					<div className={ dirty ? 'save-bar__content' : 'save-bar__content save-bar__content--hidden' }>
 						<div className="save-bar__actions">
-							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ () => { focusAfterSave.current = true; void save(); } }>
+							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ ( e ) => { focusAfterSave.current = true; savedByKeyboard.current = e.detail === 0; void save(); } }>
 								{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
 							</button>
 							<button className="button" type="button" disabled={ busy || ! dirty } onClick={ () => setDraft( {} ) }>

@@ -33,6 +33,8 @@
 - The light/dark switch in the header is now a sliding switch with the sun and the moon (a screen-reader switch named "Dark look"), and the settings save bar has more room above and below its buttons.
 - Results show where they happen, with no pop-ups in the corner. Test connection, Load models, Save, Remove, Send test email, the Turnstile test and Refresh avatars put their result under their buttons, and it stays until the next action or until you dismiss it. Knowledge results show at the top of the page. Save changes shows "Changes saved." in the save bar for 3 seconds.
 - The open provider's accent is a straight bar that stops short of the rounded corners (on the right in right-to-left languages), and on MCP Access the headings line up with their counts.
+- After **Save changes**, keyboard focus moves to "Changes saved." and then back to the setting you changed, instead of being lost.
+- The sidebar card is now **Made by team Delta**, with one **About Delta** button. The setup steps show the Sigma logo above the steps, and headings have a little more room above their descriptions.
 
 **Fixes**
 - Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.
