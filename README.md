@@ -57,8 +57,8 @@ You set up providers once under **Settings → API Providers**, and the bot uses
 
 Faster models answer sooner and cost less; the most capable ones are slower and cost more.
 
-- **Upgrading from 0.2.x changes nothing:** your provider, key and model show up under API Providers as already set up, and AI agent → Connection has them picked. A one-time notice says so. Keys in `wp-config.php` keep working.
-- **A provider the bot uses can't be removed:** pick another one under AI agent → Connection first. Replacing a key is always allowed.
+- **Upgrading from 0.2.x changes nothing:** your provider, key and model show up under API Providers as already set up, and AI agent → Connection has them picked. When something carried over, a one-time notice says so. Keys in `wp-config.php` keep working.
+- **Remove provider** works on any provider the bot doesn't use, local servers and presets included: it deletes what Sigma saved for it (key, address, models, last test). A key in `wp-config.php` or WordPress Connectors stays, so that provider stays set up. **A provider the bot uses can't be removed:** pick another one under AI agent → Connection first. Replacing a key is always allowed.
 - **Changing a provider's address clears its saved key**, so a key is never sent to a new server: a new scheme, host or port counts as a new address. Paste the key again in the same save. A new address that isn't valid is refused, and the saved key stays.
 - **Test connection and Load models are limited** to 10 a minute per provider for each user, shared with the matching abilities. Past that, the row says how many seconds to wait (REST: 429 `rate_limited` with `retry_after`).
 - A base URL must be `https://`, or `http://` only for this server (Ollama, LM Studio).
@@ -149,7 +149,7 @@ Every Sigma feature is also a **WordPress ability** (the Abilities API in WordPr
 
 **Who can do what.** An agent acts as the WordPress user its MCP layer signed in as, with that user's capabilities. Sigma adds no login of its own. Every ability needs `manage_options` (Administrators), except reading conversations, which also works with `delta_assistant_view`. Abilities that delete or overwrite data are marked `destructive`, so MCP clients and Delta can ask before running them.
 
-**Secrets stay secret.** API keys, the SMTP password and the Turnstile secret are write-only. `sigma/update-provider` sets a provider's key and `sigma/set-secret` sets or clears the others (its `anthropic_key` and `openai_key` still work). Every other ability shows only whether a secret is set and where from. A key defined in `wp-config.php` can't be changed by an agent. `sigma/remove-provider` is marked destructive, so Delta asks before it runs. `sigma/update-provider` never removes a key: a new address without its key is refused with `key_required`.
+**Secrets stay secret.** API keys, the SMTP password and the Turnstile secret are write-only. `sigma/update-provider` sets a provider's key and `sigma/set-secret` sets or clears the others (its `anthropic_key` and `openai_key` still work). Every other ability shows only whether a secret is set and where from. A key defined in `wp-config.php` can't be changed by an agent. `sigma/remove-provider` (any provider the bot doesn't use: a custom one entirely, any other back to empty) is marked destructive, so Delta asks before it runs. `sigma/update-provider` never removes a key: a new address without its key is refused with `key_required`.
 
 **Limits.** These are the same as in Settings: the 4,000-character instructions, the knowledge file rules (50 files, 1 MB each) and at most 500 entries per bulk action. On top of those: at most 100 conversations per delete, `sigma/ask-preview` 20 times an hour per user (shared with Settings' live preview, real tokens, counted in usage) and `sigma/send-test-email` 5 times an hour per user, only ever to the configured support address.
 
