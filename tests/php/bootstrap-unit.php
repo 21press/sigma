@@ -12,7 +12,7 @@ declare( strict_types=1 );
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
-foreach ( array( 'class-wp-error.php', 'class-source.php', 'class-unit-test-case.php' ) as $delta_assistant_support ) {
+foreach ( array( 'class-wp-error.php', 'class-source.php', 'class-unit-test-case.php', 'class-request-shape.php' ) as $delta_assistant_support ) {
 	require_once __DIR__ . '/support/' . $delta_assistant_support;
 }
 

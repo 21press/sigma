@@ -148,21 +148,18 @@ final class OpenAI_Provider implements Streaming_Provider {
 		$model = (string) ( $options['model'] ?? 'gpt-6-luna' );
 		$cap   = min( Provider::MAX_OUTPUT_TOKENS, max( 1, (int) ( $options['max_tokens'] ?? 900 ) ) ); // §10b: never above 1,200, reasoning included.
 		$role  = $this->compat ? 'system' : 'developer'; // Compatible servers know `system`; OpenAI prefers `developer`.
-		$body  = array(
-			'model'    => $model,
-			'messages' => array_merge(
-				array(
-					array(
-						'role'    => $role,
-						'content' => $prompt->cached,
-					),
-					array(
-						'role'    => $role,
-						'content' => $prompt->dynamic,
-					),
-				),
-				$messages
+		// One system (developer) message, the cached part first so prefix caching still matches; none when empty.
+		// Mistral, Perplexity and some local servers refuse empty content or a second system message.
+		$joined = $prompt->joined();
+		$system = '' === $joined ? array() : array(
+			array(
+				'role'    => $role,
+				'content' => $joined,
 			),
+		);
+		$body   = array(
+			'model'    => $model,
+			'messages' => array_merge( $system, Prompt::turns( $messages ) ),
 		);
 		$body[ $this->compat ? 'max_tokens' : 'max_completion_tokens' ] = $cap;
 		if ( ! $this->compat && isset( self::REASONING[ $model ] ) ) {
