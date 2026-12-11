@@ -1149,18 +1149,18 @@ msgstr ""
 msgid "The AI cannot answer right now. You can still reach the team."
 msgstr ""
 
-#: includes/ai/class-anthropic-provider.php:160
-#: includes/ai/class-anthropic-provider.php:232
+#: includes/ai/class-anthropic-provider.php:168
+#: includes/ai/class-anthropic-provider.php:240
 msgid "No Anthropic API key is set."
 msgstr ""
 
-#: includes/ai/class-anthropic-provider.php:332
-#: includes/ai/class-google-provider.php:332
-#: includes/ai/class-openai-provider.php:397
+#: includes/ai/class-anthropic-provider.php:340
+#: includes/ai/class-google-provider.php:337
+#: includes/ai/class-openai-provider.php:394
 msgid "The AI is not available right now."
 msgstr ""
 
-#: includes/ai/class-google-provider.php:310
+#: includes/ai/class-google-provider.php:315
 msgid "No Google API key is set."
 msgstr ""
 

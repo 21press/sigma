@@ -215,8 +215,8 @@ final class OpenAI_Provider_Test extends Unit_Test_Case {
 		$this->assertSame( 'gpt-6-luna', $body['model'] );
 		$this->assertSame( 1200, $body['max_completion_tokens'], 'capped at 1,200 (§10b)' );
 		$this->assertArrayNotHasKey( 'max_tokens', $body, 'deprecated in favour of max_completion_tokens' );
-		$this->assertSame( array( 'developer', 'developer', 'user' ), array_column( $body['messages'], 'role' ) );
-		$this->assertSame( 'RULES AND CORPUS', $body['messages'][0]['content'], 'the cached prefix first' );
+		$this->assertSame( array( 'developer', 'user' ), array_column( $body['messages'], 'role' ), 'one system message' );
+		$this->assertSame( "RULES AND CORPUS\n\nPAGE AND DATE", $body['messages'][0]['content'], 'the cached prefix first' );
 		foreach ( array( 'temperature', 'top_p', 'n', 'stop', 'user' ) as $param ) {
 			$this->assertArrayNotHasKey( $param, $body, $param );
 		}

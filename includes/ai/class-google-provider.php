@@ -59,21 +59,26 @@ final class Google_Provider implements Streaming_Provider {
 	 */
 	public function body( Prompt $prompt, array $messages, array $options ): array {
 		$contents = array();
-		foreach ( $messages as $m ) {
+		foreach ( Prompt::turns( $messages ) as $m ) {
 			$contents[] = array(
 				'role'  => 'assistant' === $m['role'] ? 'model' : 'user',
 				'parts' => array( array( 'text' => (string) $m['content'] ) ),
 			);
 		}
-		$body  = array(
-			'systemInstruction' => array(
-				'parts' => array(
-					array( 'text' => $prompt->cached ),
-					array( 'text' => $prompt->dynamic ),
-				),
-			),
-			'contents'          => $contents,
-			'generationConfig'  => array(
+		// No empty part: Gemini refuses a part with no data (the connection test has no dynamic part).
+		$parts = array();
+		foreach ( array( $prompt->cached, $prompt->dynamic ) as $part ) {
+			if ( '' !== trim( $part ) ) {
+				$parts[] = array( 'text' => $part );
+			}
+		}
+		$body = array();
+		if ( $parts ) {
+			$body['systemInstruction'] = array( 'parts' => $parts );
+		}
+		$body += array(
+			'contents'         => $contents,
+			'generationConfig' => array(
 				'maxOutputTokens' => min( Provider::MAX_OUTPUT_TOKENS, max( 1, (int) ( $options['max_tokens'] ?? 900 ) ) ), // §10b.
 			),
 		);
