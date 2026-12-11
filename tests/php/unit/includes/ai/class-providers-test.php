@@ -156,6 +156,10 @@ final class Providers_Test extends Unit_Test_Case {
 				'provider_models' => array( 'custom-1' => 'llama-4' ),
 			)
 		);
+		if ( ! Providers::has_driver( 'custom-1' ) ) {
+			$this->assert_no_provider( 'no_provider', 'set up, but no driver for it yet: never sent to Anthropic' );
+			return;
+		}
 		$agent = Providers::for_agent();
 		$this->assertIsArray( $agent );
 		$this->assertSame( array( 'custom-1', 'llama-4' ), array( $agent['id'], $agent['model'] ) );
