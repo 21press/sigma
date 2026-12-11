@@ -153,6 +153,7 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 				),
 			),
 			'delete custom' => array( 'DELETE', '/admin/providers/custom-1' ),
+			'remove any'    => array( 'DELETE', '/admin/providers/ollama' ),
 			'remove key'    => array( 'DELETE', '/admin/providers/anthropic/key' ),
 			'test'          => array( 'POST', '/admin/providers/anthropic/test' ),
 			'refresh'       => array( 'POST', '/admin/providers/ollama/models/refresh' ),
@@ -189,7 +190,7 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 		$providers = $this->call( 'GET', '/admin/providers' )->get_data()['providers'];
 		$this->assertSame( array( 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio' ), array_column( $providers, 'id' ) );
 		$anthropic = $providers[0];
-		$this->assertSame( array( 'id', 'kind', 'label', 'needs_key', 'key', 'models', 'used_by', 'ready', 'configured', 'test' ), array_keys( $anthropic ) );
+		$this->assertSame( array( 'id', 'kind', 'label', 'needs_key', 'key', 'models', 'used_by', 'ready', 'configured', 'test', 'removable' ), array_keys( $anthropic ) );
 		$this->assertSame(
 			array(
 				'set'    => true,
@@ -395,6 +396,88 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 		$this->assertSame( 200, $this->call( 'DELETE', "/admin/providers/{$id}" )->get_status(), 'no longer in use' );
 		$this->assertArrayNotHasKey( $id, (array) Settings::get( 'provider_models' ), 'its model choice goes with it' );
 		$this->assertSame( array( 'removed' => false ), array_intersect_key( $this->call( 'DELETE', '/admin/providers/openai/key' )->get_data(), array( 'removed' => 0 ) ), 'nothing stored, nothing removed' );
+	}
+
+	public function test_any_provider_nothing_uses_can_be_removed_back_to_empty(): void {
+		// A keyless local server: saved, tested and with loaded models. Removable, then gone from the list.
+		$this->assertSame( 200, $this->call( 'POST', '/admin/providers/ollama', array( 'base_url' => 'http://localhost:11434/v1' ) )->get_status() );
+		Providers::record_test( 'ollama', true, 'ok' );
+		Providers::store_live( 'ollama', array( array( 'id' => 'llama-4', 'label' => 'llama-4', 'context' => 0 ) ) );
+		$this->settings( array( 'provider_models' => array( 'ollama' => 'llama-4' ) ) );
+		$row = $this->provider( 'ollama' );
+		$this->assertTrue( $row['configured'] );
+		$this->assertTrue( $row['removable'] );
+
+		$removed = $this->call( 'DELETE', '/admin/providers/ollama' );
+		$this->assertSame( 200, $removed->get_status() );
+		$this->assertTrue( $removed->get_data()['removed'] );
+		$this->assertSame( array( 'connection', 'test', 'models' ), $removed->get_data()['cleared'] );
+		$this->assertSame( 'ollama', $removed->get_data()['provider']['id'] );
+		$this->assertFalse( $removed->get_data()['provider']['configured'], 'back in the Add list' );
+		$this->assertFalse( $removed->get_data()['provider']['removable'] );
+		$this->assertArrayNotHasKey( 'ollama', (array) ( Providers::store()['items'] ?? array() ) );
+		$this->assertArrayNotHasKey( 'ollama', (array) get_option( Providers::TESTS_OPTION, array() ) );
+		$this->assertSame( array(), Providers::live( 'ollama' ) );
+		$this->assertArrayNotHasKey( 'ollama', (array) Settings::get( 'provider_models' ) );
+		$again = $this->call( 'DELETE', '/admin/providers/ollama' )->get_data();
+		$this->assertFalse( $again['removed'], 'nothing left to remove' );
+		$this->assertSame( array(), $again['cleared'] );
+
+		// A native with a stored key: the key goes, and the row is not set up any more.
+		$this->assertSame( 200, $this->call( 'POST', '/admin/providers/google', array( 'key' => self::KEYS['google'] ) )->get_status() );
+		$this->assertTrue( $this->provider( 'google' )['removable'] );
+		$google = $this->call( 'DELETE', '/admin/providers/google' )->get_data();
+		$this->assertSame( array( 'key' ), $google['cleared'] );
+		$this->assertSame( 'none', $google['provider']['key']['source'] );
+		$this->assertSame( '', Providers::key( 'google' ) );
+
+		// A key from outside the store (here the filter, like wp-config.php or Connectors) stays: only the
+		// saved test goes, and the row is still set up, with nothing more to remove.
+		$filter = static fn( string $value, string $provider ): string => 'mistral' === $provider ? self::KEYS['mistral'] : $value;
+		add_filter( 'sigma_api_key', $filter, 10, 2 );
+		$this->assertFalse( $this->provider( 'mistral' )['removable'], 'nothing saved: no Remove' );
+		Providers::record_test( 'mistral', true, 'ok' );
+		$this->assertTrue( $this->provider( 'mistral' )['removable'] );
+		$mistral = $this->call( 'DELETE', '/admin/providers/mistral' )->get_data();
+		$this->assertSame( array( 'test' ), $mistral['cleared'] );
+		$this->assertTrue( $mistral['provider']['configured'], 'still set up by the filter key' );
+		$this->assertSame( 'filter', $mistral['provider']['key']['source'] );
+		$this->assertFalse( $mistral['provider']['removable'] );
+		remove_filter( 'sigma_api_key', $filter, 10 );
+
+		$this->assertSame( 404, $this->call( 'DELETE', '/admin/providers/custom-77' )->get_status(), 'unknown_provider' );
+		$this->assertSame( 404, $this->call( 'DELETE', '/admin/providers/mock' )->get_status(), 'the Test provider is no route' );
+	}
+
+	public function test_a_provider_in_use_is_never_removed(): void {
+		$this->assertSame( 200, $this->call( 'POST', '/admin/providers/lmstudio', array( 'base_url' => 'http://localhost:1234/v1' ) )->get_status() );
+		$this->settings(
+			array(
+				'agent_provider'  => 'lmstudio',
+				'provider_models' => array( 'lmstudio' => 'qwen-3' ),
+			)
+		);
+		$in_use = $this->call( 'DELETE', '/admin/providers/lmstudio' );
+		$this->assertSame( 409, $in_use->get_status() );
+		$this->assertSame( 'provider_in_use', $in_use->get_data()['code'] );
+		$this->assertSame( 'agent', $in_use->get_data()['data']['used_by'][0]['feature'] );
+		$this->assertTrue( Providers::configured( 'lmstudio' ), 'nothing was removed' );
+		$this->assertSame( 'qwen-3', Settings::get( 'provider_models' )['lmstudio'] );
+	}
+
+	/**
+	 * One provider as GET /admin/providers lists it.
+	 *
+	 * @param string $id Provider id.
+	 * @return array<string, mixed>
+	 */
+	private function provider( string $id ): array {
+		foreach ( $this->call( 'GET', '/admin/providers' )->get_data()['providers'] as $row ) {
+			if ( $id === $row['id'] ) {
+				return $row;
+			}
+		}
+		$this->fail( "{$id} is listed" );
 	}
 
 	public function test_a_test_is_recorded_and_reset_by_a_new_key(): void {

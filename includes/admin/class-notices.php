@@ -100,10 +100,10 @@ final class Notices {
 			$out[] = self::notice( 'bot-renamed', 'info', __( 'Your bot is now called Sigma (it was Remy). You can change the name under AI agent → Identity.', 'sigma' ), 'once' );
 		}
 
-		// §21.4: a site upgraded from 0.2.5 (or a 0.3.0 review build) once, until each admin dismisses it. A fresh
-		// install has from = '' and never sees it.
+		// §21.4: once per admin (until dismissed), and only when the upgrade carried a real connection over (a
+		// stored key, or an agent provider whose key resolves). A fresh install, or a site with no key, never sees it.
 		$migrated = self::providers_migrated();
-		if ( null !== $migrated && '' !== $migrated['from'] ) {
+		if ( null !== $migrated && '' !== $migrated['from'] && $migrated['carried'] ) {
 			$out[] = self::notice(
 				'providers-moved',
 				'info',
@@ -193,9 +193,9 @@ final class Notices {
 	}
 
 	/**
-	 * The providers migration's marker (§21.4): {from, at}, or null before it ran.
+	 * The providers migration's marker (§21.4): {from, at, carried}, or null before it ran.
 	 *
-	 * @return array{from: string, at: int}|null
+	 * @return array{from: string, at: int, carried: bool}|null
 	 */
 	private static function providers_migrated(): ?array {
 		$marker = Providers::migrated();
@@ -203,8 +203,9 @@ final class Notices {
 			return null;
 		}
 		return array(
-			'from' => (string) $marker['from'],
-			'at'   => (int) $marker['at'],
+			'from'    => (string) $marker['from'],
+			'at'      => (int) $marker['at'],
+			'carried' => (bool) $marker['carried'],
 		);
 	}
 

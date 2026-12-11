@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace TwentyOnePress\Sigma\Tests\Integration;
 
 use TwentyOnePress\Sigma\AI\Answerer;
+use TwentyOnePress\Sigma\Admin\Notices;
 use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Knowledge\Corpus;
 use TwentyOnePress\Sigma\Plugin;
@@ -403,6 +404,50 @@ final class Providers_Upgrade_Test extends Integration_Test_Case {
 		$this->assertTrue( Providers::set_key( 'anthropic', self::ANTHROPIC ) );
 		$this->assertSame( '', Providers::migrated()['from'], 'a store made by a first key write is no upgrade' );
 		$this->assertSame( 'anthropic', Providers::choice()['provider'], 'the 0.2.5 default once it has a key, as 0.2.5 did' );
+	}
+
+	/**
+	 * The notice ids an administrator sees on Settings.
+	 *
+	 * @return list<string>
+	 */
+	private function settings_notices(): array {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		return array_column( Notices::for_screen( 'settings' ), 'id' );
+	}
+
+	public function test_the_moved_notice_shows_only_when_a_connection_carried_over(): void {
+		// A stored key was copied.
+		$this->upgrade( $this->as_025( array( 'provider' => 'anthropic', 'anthropic_key' => self::ANTHROPIC ) ), 'anthropic' );
+		$this->assertTrue( Providers::migrated()['carried'] );
+		$this->assertContains( 'providers-moved', $this->settings_notices() );
+
+		// No key anywhere: nothing moved, no notice.
+		$this->upgrade( $this->as_025( array( 'provider' => 'anthropic' ) ), 'anthropic' );
+		$this->assertFalse( Providers::migrated()['carried'] );
+		$this->assertNotContains( 'providers-moved', $this->settings_notices() );
+
+		// The Test provider with no key (da-review): no notice.
+		$this->upgrade( $this->as_025( array( 'provider' => 'mock' ) ), 'mock' );
+		$this->assertFalse( Providers::migrated()['carried'] );
+		$this->assertNotContains( 'providers-moved', $this->settings_notices() );
+
+		// The agent's key resolves from outside the store (the filter; wp-config.php and Connectors the same way).
+		$key = static fn( string $value, string $provider ): string => 'openai' === $provider ? self::OPENAI : $value;
+		add_filter( 'sigma_api_key', $key, 10, 2 );
+		$this->upgrade( $this->as_025( array( 'provider' => 'openai' ) ), 'openai' );
+		remove_filter( 'sigma_api_key', $key, 10 );
+		$this->assertTrue( Providers::migrated()['carried'] );
+		$this->assertContains( 'providers-moved', $this->settings_notices() );
+	}
+
+	public function test_a_fresh_site_never_gets_the_moved_notice(): void {
+		delete_option( Settings::OPTION );
+		Settings::flush();
+		$this->assertFalse( Providers::maybe_migrate() );
+		$this->assertTrue( Providers::set_key( 'anthropic', self::ANTHROPIC ) );
+		$this->assertFalse( Providers::migrated()['carried'] );
+		$this->assertNotContains( 'providers-moved', $this->settings_notices() );
 	}
 
 	public function test_a_fresh_site_s_first_save_keeps_the_empty_state(): void {

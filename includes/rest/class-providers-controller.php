@@ -21,9 +21,6 @@ final class Providers_Controller {
 	/** A provider id route segment: every native and preset, and custom-<n>. Unknown ids answer 404. */
 	public const ID = '(?P<id>anthropic|openai|google|openrouter|mistral|xai|perplexity|azure|ollama|lmstudio|custom-[1-9][0-9]{0,5})';
 
-	/** A custom provider id route segment. */
-	public const CUSTOM_ID = '(?P<id>custom-[1-9][0-9]{0,5})';
-
 	/**
 	 * Register routes.
 	 */
@@ -75,10 +72,10 @@ final class Providers_Controller {
 		);
 		register_rest_route(
 			$ns,
-			'/admin/providers/' . self::CUSTOM_ID,
+			'/admin/providers/' . self::ID,
 			array(
 				'methods'             => 'DELETE',
-				'callback'            => array( $this, 'delete_custom' ),
+				'callback'            => array( $this, 'remove' ),
 				'permission_callback' => array( $this, 'can_manage' ),
 			)
 		);
@@ -154,13 +151,14 @@ final class Providers_Controller {
 	}
 
 	/**
-	 * DELETE /admin/providers/custom-<n>.
+	 * DELETE /admin/providers/{id}: a custom provider goes entirely, any other back to empty. 409
+	 * provider_in_use while the agent uses it.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function delete_custom( \WP_REST_Request $request ) {
-		return self::respond( Providers_Service::delete_custom( (string) $request['id'] ) );
+	public function remove( \WP_REST_Request $request ) {
+		return self::respond( Providers_Service::remove( (string) $request['id'] ) );
 	}
 
 	/**
