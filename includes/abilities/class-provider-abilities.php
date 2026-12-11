@@ -84,7 +84,7 @@ final class Provider_Abilities {
 			),
 			'update-provider'         => array(
 				'label'       => __( 'Set up an API provider', 'sigma' ),
-				'description' => __( 'Save a provider\'s API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL on another host needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one.', 'sigma' ),
+				'description' => __( 'Save a provider\'s API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL with another scheme, host or port needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::write( false, true ),
 				'input'       => array(

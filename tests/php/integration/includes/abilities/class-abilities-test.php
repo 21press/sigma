@@ -254,6 +254,17 @@ final class Abilities_Test extends Integration_Test_Case {
 		$this->assertSame( 'sk-ant-fixture-remove-0000', \TwentyOnePress\Sigma\AI\Providers::key( 'anthropic' ) );
 	}
 
+	public function test_list_models_offers_the_current_anthropic_models_with_prices(): void {
+		$response = $this->run_ability( 'sigma/list-models', array( 'provider' => 'anthropic' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$models = $response->get_data()['providers'][0]['models'];
+		$this->assertSame( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2' ), array_column( $models, 'id' ) );
+		$this->assertSame( 'claude-haiku-5-5', array_values( array_filter( $models, static fn( array $m ): bool => ! empty( $m['default'] ) ) )[0]['id'], 'Haiku stays the default' );
+		$fable = array_values( array_filter( \TwentyOnePress\Sigma\Services\Providers_Service::models( 'anthropic' ), static fn( array $m ): bool => 'claude-fable-5-2' === $m['id'] ) )[0];
+		$this->assertSame( array( 'in' => 8.0, 'out' => 40.0 ), $fable['price'] );
+		$this->assertSame( 'registry', $fable['price_source'] );
+	}
+
 	public function test_five_roles_get_what_their_caps_allow(): void {
 		$users = array(
 			'anonymous'     => 0,

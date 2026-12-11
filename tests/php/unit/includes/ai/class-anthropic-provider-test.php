@@ -58,10 +58,13 @@ final class Anthropic_Provider_Test extends Unit_Test_Case {
 		$opus = $this->body( 'claude-opus-5-5' );
 		$this->assertArrayNotHasKey( 'thinking', $opus, 'Opus 5.5 400s on disabled: no thinking field' );
 		$this->assertSame( array( 'effort' => 'low' ), $opus['output_config'], 'its lowest setting instead (§10b)' );
+		$fable = $this->body( 'claude-fable-5-2' );
+		$this->assertArrayNotHasKey( 'thinking', $fable, 'Fable 5.2: adaptive thinking is always on' );
+		$this->assertSame( array( 'effort' => 'low' ), $fable['output_config'] );
 	}
 
 	public function test_no_model_gets_more_than_1200_output_tokens(): void {
-		foreach ( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-future-9' ) as $model ) {
+		foreach ( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2', 'claude-future-9' ) as $model ) {
 			$this->assertLessThanOrEqual( 1200, $this->body( $model )['max_tokens'], $model );
 			$this->assertLessThanOrEqual( 1200, ( new Anthropic_Provider( 'k' ) )->body( new Prompt( 'c', 'd' ), array(), array( 'model' => $model, 'max_tokens' => 4000 ) )['max_tokens'], "{$model}: a request for 4,000 is capped" );
 		}

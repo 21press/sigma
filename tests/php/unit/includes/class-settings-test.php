@@ -65,7 +65,7 @@ final class Settings_Test extends Unit_Test_Case {
 
 	public function test_the_model_lists_are_curated_with_one_default_each(): void {
 		$models = Settings::models();
-		$this->assertSame( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5' ), array_column( $models['anthropic'], 'id' ) );
+		$this->assertSame( array( 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2' ), array_column( $models['anthropic'], 'id' ) );
 		$this->assertSame( array( 'gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.2-astra' ), array_column( $models['openai'], 'id' ) );
 		foreach ( array( 'anthropic', 'openai' ) as $provider ) {
 			$defaults = array_values( array_filter( $models[ $provider ], static fn( array $m ): bool => $m['default'] ) );

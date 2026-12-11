@@ -47,7 +47,7 @@ You set up providers once under **Settings → API Providers**, and the bot uses
 
 | Provider | Models | Default |
 |---|---|---|
-| Anthropic | Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5 | Claude Haiku 5.5 |
+| Anthropic | Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5, Claude Fable 5.2 | Claude Haiku 5.5 |
 | OpenAI | GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol, GPT-6.2 Astra | GPT-6 Luna |
 | Google (Gemini) | Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Gemini 4 Carbon | Gemini 3.5 Flash-Lite |
 | OpenRouter, Mistral, xAI, Perplexity | **Load models** fetches the provider's list, or type a model id | none: pick one |

@@ -84,8 +84,8 @@ final class Anthropic_Provider implements Streaming_Provider {
 	}
 
 	/**
-	 * How to turn thinking off for a model, or null when it can't be (Claude Opus 5.5: thinking is
-	 * always on; `disabled` and `budget_tokens` are a 400 at every effort, so effort `low` is the floor).
+	 * How to turn thinking off for a model, or null when it can't be (Claude Opus 5.5 and Fable 5.2:
+	 * thinking is always on; `disabled` and `budget_tokens` are a 400 at every effort, so effort `low` is the floor).
 	 * Haiku 5.5 accepts `disabled` (at its default effort, medium); Sonnet 5.5 rejects `disabled` and
 	 * turns thinking off with `between_tools`.
 	 *
