@@ -285,7 +285,7 @@ final class Settings {
 			'turnstile_site_key'   => array( 'security', 'string', __( 'Turnstile site key', 'sigma' ) ),
 			'turnstile_appearance' => array( 'security', 'string', __( 'Turnstile appearance', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
 			'turnstile_secret'     => array( 'security', 'secret', __( 'Turnstile secret key', 'sigma' ) ),
-			// Advanced.
+			// MCP Access (Sigma → MCP Access).
 			'abilities_enabled'    => array( 'mcp', 'boolean', __( 'Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)', 'sigma' ) ),
 		);
 		$out = array();

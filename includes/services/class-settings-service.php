@@ -75,7 +75,7 @@ final class Settings_Service {
 			'mail'                 => Transport::status() + array( 'failed_handoffs' => ( new Repository() )->count_email_failed() ),
 			'ai_status'            => Answerer::unavailable_reason(),
 			'killed'               => Plugin::killed(),
-			// §20.2: Settings → Advanced → Agent access.
+			// §21.10: Sigma → MCP Access → Agent access.
 			'abilities'            => Abilities::status(),
 		);
 	}
@@ -315,7 +315,7 @@ final class Settings_Service {
 			return __( 'Secrets are write-only: use sigma/set-secret.', 'sigma' );
 		}
 		if ( ! $schema[ $key ]['writable'] ) {
-			return __( 'Agent access can only be changed by an administrator in Settings → Advanced.', 'sigma' );
+			return __( 'Agent access can only be changed by an administrator in Sigma → MCP Access.', 'sigma' );
 		}
 		return '';
 	}
