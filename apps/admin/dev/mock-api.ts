@@ -226,6 +226,10 @@ function providersRoute( p: string, method: string, body: Record< string, unknow
 		item.saved = true;
 		return describe( item );
 	}
+	// §21 S3 (ARCH): Test and Load models are limited per provider per user; over it, 429 rate_limited. ?ratelimit=1.
+	if ( q.get( 'ratelimit' ) && method === 'POST' && ( sub === '/test' || sub === '/models/refresh' ) ) {
+		throw { code: 'rate_limited', message: 'Too many tries for this provider. Wait 42 seconds and try again.', data: { status: 429, retry_after: 42 } };
+	}
 	if ( sub === '/test' && method === 'POST' ) {
 		const result = ( ok: boolean, code: string, message: string, latency_ms = 0 ) => ( { ok, code, message, latency_ms } );
 		if ( item.connection && ! item.connection.base_url ) return result( false, 'no_base_url', 'Fill in the base URL first.' );

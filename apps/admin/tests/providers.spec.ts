@@ -242,6 +242,18 @@ test( 'a refused key: "Test failed", the reason, and the row stays open', async 
 	await expect( g.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'true' );
 } );
 
+test( 'over the limit (429 rate_limited): Test and Load models say to wait; nothing else changes @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=settings&providers=many&ratelimit=1#api-providers' );
+	const o = row( page, 'openrouter' );
+	await o.locator( '.prow__btn' ).click();
+	await o.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( o.locator( '.provider__result' ) ).toContainText( 'Too many tries for this provider. Wait 42 seconds and try again.' );
+	await expect( o.locator( '[data-status]' ) ).toHaveText( /^Connected/ );
+	await o.getByRole( 'button', { name: 'Load models' } ).click();
+	await expect( o.locator( '.notice--warning' ) ).toContainText( 'Wait 42 seconds' );
+	await expect( o.getByRole( 'button', { name: 'Load models' } ) ).toBeEnabled();
+} );
+
 test.describe( 'Setup step 1, "AI provider"', () => {
 	test( 'a fresh site: pick OpenAI, paste the key, Test: it becomes the agent\'s provider @mobile', async ( { page } ) => {
 		await page.goto( '/?screen=settings&providers=empty#setup' );
@@ -357,6 +369,8 @@ test.describe( 'the tab saves on its own (§21.10)', () => {
 		await expect( page.locator( '.prow' ) ).toHaveCount( 1 );
 		await expect( page.locator( '.save-bar' ) ).toHaveCount( 0 );
 		await expect( page.getByText( /clear your page cache/ ) ).toHaveCount( 0 );
+		// §21.11: no bar, so no room kept for one at the bottom of the page either.
+		await expect( page.locator( '.sigma-admin' ).first() ).toHaveCSS( 'padding-bottom', '0px' );
 		// Back on the agent tab the unsaved name is still there, with its bar.
 		await page.locator( '.tabs__tab', { hasText: 'AI agent' } ).click();
 		await expect( page.locator( '#da-bot-name' ) ).toHaveValue( 'Remy' );

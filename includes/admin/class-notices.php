@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 namespace TwentyOnePress\Sigma\Admin;
 
+use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Config;
 use TwentyOnePress\Sigma\Conversations\Repository;
 use TwentyOnePress\Sigma\Hooks;
@@ -192,22 +193,18 @@ final class Notices {
 	}
 
 	/**
-	 * The providers migration's marker (§21.4, Providers::migrated(), WPD's PR 1): {from, at}, or null before it ran.
+	 * The providers migration's marker (§21.4): {from, at}, or null before it ran.
 	 *
 	 * @return array{from: string, at: int}|null
 	 */
 	private static function providers_migrated(): ?array {
-		$class = '\\TwentyOnePress\\Sigma\\AI\\Providers';
-		if ( ! is_callable( array( $class, 'migrated' ) ) ) {
-			return null;
-		}
-		$marker = call_user_func( array( $class, 'migrated' ) );
-		if ( ! is_array( $marker ) ) {
+		$marker = Providers::migrated();
+		if ( null === $marker ) {
 			return null;
 		}
 		return array(
-			'from' => (string) ( $marker['from'] ?? '' ),
-			'at'   => (int) ( $marker['at'] ?? 0 ),
+			'from' => (string) $marker['from'],
+			'at'   => (int) $marker['at'],
 		);
 	}
 
