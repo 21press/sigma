@@ -612,7 +612,7 @@ Instructions:
 
 	/**
 	 * The models Settings offers per provider, cheapest and default first, one marked default (plan
-	 * v1.17). Ids and wording checked on 2026-11-21 against developers.openai.com/api/docs/models and
+	 * v1.17). Ids and wording checked on 2026-12-11 against developers.openai.com/api/docs/models and
 	 * platform.claude.com/docs/en/about-claude/pricing. Filter `sigma_models` extends or changes the list without a release.
 	 *
 	 * @return array<string, list<array{id: string, label: string, default: bool}>>
@@ -632,7 +632,12 @@ Instructions:
 				),
 				array(
 					'id'      => 'claude-opus-5-5',
-					'label'   => __( 'Claude Opus 5.5: most capable', 'sigma' ),
+					'label'   => __( 'Claude Opus 5.5: advanced', 'sigma' ),
+					'default' => false,
+				),
+				array(
+					'id'      => 'claude-fable-5-2',
+					'label'   => __( 'Claude Fable 5.2: most capable, highest cost', 'sigma' ),
 					'default' => false,
 				),
 			),

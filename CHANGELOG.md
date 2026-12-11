@@ -11,6 +11,7 @@
 - New wp-config keys: `SIGMA_GOOGLE_KEY`, `SIGMA_OPENROUTER_KEY`, `SIGMA_MISTRAL_KEY`, `SIGMA_XAI_KEY`, `SIGMA_PERPLEXITY_KEY` and `SIGMA_AZURE_KEY` (with `SIGMA_AZURE_HOST` to pin it to your resource). On WordPress 7.0+, keys set in WordPress Connectors are used for Anthropic, OpenAI and Google.
 - Models without a Sigma price (most OpenAI-compatible ones) count their tokens at an estimated cost of 0. A model whose context is too small says so, and how to fix it.
 - **readme.txt** lists each provider under External services.
+- Anthropic's list adds **Claude Fable 5.2** (most capable, highest cost: $8 / $40 per million tokens); Opus 5.5 is now labelled "advanced". Haiku 5.5 stays the default.
 
 **MCP Access: its own page**
 - Agent access has its own page, **Sigma → MCP Access**. The switch saves at once. The page lists every ability by category with Read-only, Changes data and Deletes badges, and says whether the Delta theme's gateway or the MCP Adapter is on the site.

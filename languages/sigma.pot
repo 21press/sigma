@@ -712,7 +712,7 @@ msgid "Set up an API provider"
 msgstr ""
 
 #: includes/abilities/class-provider-abilities.php:87
-msgid "Save a provider's API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL on another host needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one."
+msgid "Save a provider's API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL with another scheme, host or port needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one."
 msgstr ""
 
 #: includes/abilities/class-provider-abilities.php:94
@@ -1182,7 +1182,7 @@ msgid "Test provider"
 msgstr ""
 
 #: includes/ai/class-providers.php:755
-#: includes/class-settings.php:1171
+#: includes/class-settings.php:1176
 msgid "That does not look like an API key."
 msgstr ""
 
@@ -1237,7 +1237,7 @@ msgid "Choose a provider in Settings → API Providers."
 msgstr ""
 
 #: includes/ai/class-providers.php:1555
-#: includes/class-settings.php:843
+#: includes/class-settings.php:848
 msgid "The AI agent uses this provider. Choose another provider in AI agent → Connection first."
 msgstr ""
 
@@ -1629,185 +1629,189 @@ msgid "Claude Sonnet 5.5: balanced"
 msgstr ""
 
 #: includes/class-settings.php:635
-msgid "Claude Opus 5.5: most capable"
+msgid "Claude Opus 5.5: advanced"
 msgstr ""
 
-#: includes/class-settings.php:642
-msgid "GPT-6 Luna: fast, lowest cost"
+#: includes/class-settings.php:640
+msgid "Claude Fable 5.2: most capable, highest cost"
 msgstr ""
 
 #: includes/class-settings.php:647
-msgid "GPT-6.1 Terra: fast, efficient"
+msgid "GPT-6 Luna: fast, lowest cost"
 msgstr ""
 
 #: includes/class-settings.php:652
-msgid "GPT-6.2 Sol: balanced"
+msgid "GPT-6.1 Terra: fast, efficient"
 msgstr ""
 
 #: includes/class-settings.php:657
+msgid "GPT-6.2 Sol: balanced"
+msgstr ""
+
+#: includes/class-settings.php:662
 msgid "GPT-6.2 Astra: most capable"
 msgstr ""
 
-#: includes/class-settings.php:665
+#: includes/class-settings.php:670
 msgid "Gemini 3.5 Flash-Lite: fast, lowest cost"
 msgstr ""
 
-#: includes/class-settings.php:670
+#: includes/class-settings.php:675
 msgid "Gemini 3.8 Flash: balanced"
 msgstr ""
 
-#: includes/class-settings.php:675
+#: includes/class-settings.php:680
 msgid "Gemini 4 Carbon: most capable"
 msgstr ""
 
-#: includes/class-settings.php:897
+#: includes/class-settings.php:902
 msgid "Unknown AI provider."
 msgstr ""
 
-#: includes/class-settings.php:911
+#: includes/class-settings.php:916
 msgid "The test provider is only available on local and development sites."
 msgstr ""
 
-#: includes/class-settings.php:911
+#: includes/class-settings.php:916
 msgid "Set up this provider in Settings → API Providers first."
 msgstr ""
 
-#: includes/class-settings.php:934
+#: includes/class-settings.php:939
 msgid "Choose a model."
 msgstr ""
 
 #. translators: %s: a model id.
-#: includes/class-settings.php:938
+#: includes/class-settings.php:943
 msgid "%s is not one of the models in the list."
 msgstr ""
 
 #. translators: 1: setting name, 2: minimum, 3: maximum.
-#: includes/class-settings.php:969
+#: includes/class-settings.php:974
 msgid "%1$s must be a whole number from %2$d to %3$d."
 msgstr ""
 
-#: includes/class-settings.php:978
+#: includes/class-settings.php:983
 msgid "The support email is not a valid address."
 msgstr ""
 
 #. translators: 1: setting name, 2: maximum characters.
-#: includes/class-settings.php:988
+#: includes/class-settings.php:993
 msgid "%1$s can be at most %2$d characters."
 msgstr ""
 
-#: includes/class-settings.php:997
+#: includes/class-settings.php:1002
 msgid "The bot avatar must be an image from the Media Library."
 msgstr ""
 
-#: includes/class-settings.php:1006
-#: includes/class-settings.php:1017
+#: includes/class-settings.php:1011
+#: includes/class-settings.php:1022
 msgid "A color is a hex value like #26292a."
 msgstr ""
 
 #. translators: 1: setting name, 2: allowed values.
-#: includes/class-settings.php:1037
+#: includes/class-settings.php:1042
 msgid "%1$s must be one of: %2$s."
 msgstr ""
 
-#: includes/class-settings.php:1045
+#: includes/class-settings.php:1050
 msgid "Upload an image for the bot icon, or choose one of the built-in icons."
 msgstr ""
 
-#: includes/class-settings.php:1052
+#: includes/class-settings.php:1057
 msgid "Enter a full http(s) URL."
 msgstr ""
 
-#: includes/class-settings.php:1062
+#: includes/class-settings.php:1067
 msgid "The bot name can be at most 30 characters."
 msgstr ""
 
-#: includes/class-settings.php:1080
+#: includes/class-settings.php:1085
 msgid "Enter a host name like smtp.example.com, or an IP address."
 msgstr ""
 
-#: includes/class-settings.php:1090
+#: includes/class-settings.php:1095
 msgid "The From email is not a valid address."
 msgstr ""
 
-#: includes/class-settings.php:1112
+#: includes/class-settings.php:1117
 msgid "That does not look like a password."
 msgstr ""
 
-#: includes/class-settings.php:1119
+#: includes/class-settings.php:1124
 msgid "SMTP needs a host."
 msgstr ""
 
-#: includes/class-settings.php:1122
+#: includes/class-settings.php:1127
 msgid "SMTP needs a From email the server is allowed to send as."
 msgstr ""
 
-#: includes/class-settings.php:1125
+#: includes/class-settings.php:1130
 msgid "With authentication on, enter the SMTP username."
 msgstr ""
 
-#: includes/class-settings.php:1128
+#: includes/class-settings.php:1133
 msgid "The SMTP server or account changed: enter the password again."
 msgstr ""
 
-#: includes/class-settings.php:1128
+#: includes/class-settings.php:1133
 msgid "With authentication on, enter the SMTP password (or define SIGMA_SMTP_PASSWORD with SIGMA_SMTP_HOST)."
 msgstr ""
 
-#: includes/class-settings.php:1131
+#: includes/class-settings.php:1136
 msgid "A password is never sent without encryption. Choose STARTTLS or SSL, or switch authentication off."
 msgstr ""
 
-#: includes/class-settings.php:1138
+#: includes/class-settings.php:1143
 msgid "A Turnstile site key starts with 0x (or 1x–3x for Cloudflare's test keys) and is 20 to 40 letters and digits."
 msgstr ""
 
-#: includes/class-settings.php:1145
+#: includes/class-settings.php:1150
 msgid "That does not look like a Turnstile secret key."
 msgstr ""
 
-#: includes/class-settings.php:1153
+#: includes/class-settings.php:1158
 msgid "Appearance is Auto, Light or Dark."
 msgstr ""
 
-#: includes/class-settings.php:1160
+#: includes/class-settings.php:1165
 msgid "Add the Turnstile site key and secret key, and test them, before switching it on."
 msgstr ""
 
-#: includes/class-settings.php:1189
+#: includes/class-settings.php:1194
 msgid "Give the models as { provider id: model id }."
 msgstr ""
 
 #. translators: %s: a provider id.
-#: includes/class-settings.php:1197
+#: includes/class-settings.php:1202
 msgid "%s is not an OpenAI-compatible provider of this site."
 msgstr ""
 
-#: includes/class-settings.php:1204
+#: includes/class-settings.php:1209
 msgid "A model name has letters, digits and . _ : / - @ only."
 msgstr ""
 
-#: includes/class-settings.php:1291
+#: includes/class-settings.php:1296
 msgid "Port 465 usually means SSL (implicit TLS)."
 msgstr ""
 
-#: includes/class-settings.php:1294
+#: includes/class-settings.php:1299
 msgid "Port 587 usually means STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1297
+#: includes/class-settings.php:1302
 msgid "Port 25 is blocked by many hosts and cloud providers. Use 587 with STARTTLS."
 msgstr ""
 
-#: includes/class-settings.php:1300
+#: includes/class-settings.php:1305
 msgid "Another plugin replaces wp_mail(), so the built-in SMTP may be skipped. Use Send test email to see which path works, or switch to WordPress mail."
 msgstr ""
 
-#: includes/class-settings.php:1303
+#: includes/class-settings.php:1308
 msgid "Without encryption the password crosses the network in the clear."
 msgstr ""
 
 #. translators: %s: From domain.
-#: includes/class-settings.php:1311
+#: includes/class-settings.php:1316
 msgid "The From domain (%s) is neither the site's domain nor the SMTP account's. Unless its SPF and DKIM records allow this server, receivers may reject the email or file it as spam (DMARC)."
 msgstr ""
 

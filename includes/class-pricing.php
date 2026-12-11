@@ -12,7 +12,8 @@ namespace TwentyOnePress\Sigma;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Prices in USD per million tokens, read from the providers' pricing pages on 2026-11-20 (§13.1).
+ * Prices in USD per million tokens, read from the providers' pricing pages on 2026-11-20, and checked
+ * again on 2026-12-11 when Claude Fable 5.2 was added (§13.1).
  * An estimate for the cap, not a bill. A model not in the table is priced as the most expensive
  * known model, so a new model can never slip under the cap. Sites override with the
  * `sigma_model_prices` filter.
@@ -43,6 +44,13 @@ final class Pricing {
 				'cache_write' => 5.00,
 				'cache_read'  => 0.20,
 				'output'      => 20.00,
+			),
+			// Cache reads are 0.025x input on Fable 5.2 (pricing page, "What a cache hit costs").
+			'claude-fable-5-2'      => array(
+				'input'       => 8.00,
+				'cache_write' => 10.00,
+				'cache_read'  => 0.20,
+				'output'      => 40.00,
 			),
 			'gpt-6-luna'            => array(
 				'input'       => 0.10,
