@@ -46,84 +46,84 @@ msgstr ""
 msgid "https://21press.com"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:97
+#: includes/abilities/class-abilities.php:155
 msgid "Sigma: overview"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:97
+#: includes/abilities/class-abilities.php:155
 msgid "Start here: the state of the Sigma help desk and what an agent can do."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:98
+#: includes/abilities/class-abilities.php:156
 msgid "Sigma: settings"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:98
+#: includes/abilities/class-abilities.php:156
 msgid "Read and change every Sigma setting; set write-only secrets."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:99
+#: includes/abilities/class-abilities.php:157
 msgid "Sigma: AI agent"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:99
-msgid "Models, instructions, status and a preview of the AI help desk."
+#: includes/abilities/class-abilities.php:157
+msgid "API providers, models, instructions, status and a preview of the AI help desk."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:100
+#: includes/abilities/class-abilities.php:158
 msgid "Sigma: knowledge base"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:100
+#: includes/abilities/class-abilities.php:158
 msgid "Knowledge entries the AI answers from, and the corpus of docs."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:101
+#: includes/abilities/class-abilities.php:159
 msgid "Sigma: conversations"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:101
+#: includes/abilities/class-abilities.php:159
 msgid "Visitor conversations: read, find by email, retry handoff emails, delete."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:102
+#: includes/abilities/class-abilities.php:160
 msgid "Sigma: mail"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:102
+#: includes/abilities/class-abilities.php:160
 msgid "Check the mail connection and send a test email to the support address."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:103
+#: includes/abilities/class-abilities.php:161
 msgid "Sigma: team"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:103
+#: includes/abilities/class-abilities.php:161
 msgid "Who can be on the support team, and their avatars."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:104
+#: includes/abilities/class-abilities.php:162
 msgid "Sigma: security and usage"
 msgstr ""
 
-#: includes/abilities/class-abilities.php:104
+#: includes/abilities/class-abilities.php:162
 msgid "Cloudflare Turnstile, Cloudflare IP ranges and AI usage."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:355
+#: includes/abilities/class-abilities.php:430
 msgid "Page, from 1."
 msgstr ""
 
 #. translators: %d: maximum.
-#: includes/abilities/class-abilities.php:363
+#: includes/abilities/class-abilities.php:438
 msgid "Items per page, at most %d."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:381
+#: includes/abilities/class-abilities.php:456
 msgid "Whether the secret is set."
 msgstr ""
 
-#: includes/abilities/class-abilities.php:382
+#: includes/abilities/class-abilities.php:457
 #: includes/abilities/class-settings-abilities.php:125
 msgid "Where it comes from."
 msgstr ""
@@ -153,112 +153,122 @@ msgid "List AI models"
 msgstr ""
 
 #: includes/abilities/class-ai-abilities.php:43
-msgid "The AI providers and their models, with the chosen provider and model. Change them with sigma/update-settings (provider, anthropic_model, openai_model)."
+msgid "The AI providers and their models (every provider, or the one given), with the agent's provider and model. `configured` says whether the agent can pick a provider; set one up with sigma/update-provider. Change the agent's choice with sigma/update-settings: agent_provider, and anthropic_model, openai_model, google_model or provider_models { id: model }."
 msgstr ""
 
 #: includes/abilities/class-ai-abilities.php:48
-msgid "Chosen provider."
+msgid "One provider id (see sigma/list-providers)."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:49
-msgid "Chosen model."
+#: includes/abilities/class-ai-abilities.php:53
+msgid "The agent's provider."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:57
+#: includes/abilities/class-ai-abilities.php:54
+msgid "The agent's model."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:62
 msgid "Get the AI instructions"
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:58
+#: includes/abilities/class-ai-abilities.php:63
 msgid "The editable instructions, the default text and the protected system rules (read-only)."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:65
+#: includes/abilities/class-ai-abilities.php:70
 msgid "Update the AI instructions"
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:66
+#: includes/abilities/class-ai-abilities.php:71
 msgid "Save new instructions for the AI (plain text, at most 4,000 characters). Try them first with sigma/ask-preview and its `instructions` input."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:71
+#: includes/abilities/class-ai-abilities.php:76
 msgid "The instructions. Empty puts the default back."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:79
+#: includes/abilities/class-ai-abilities.php:84
 msgid "Reset the AI instructions"
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:80
+#: includes/abilities/class-ai-abilities.php:85
 msgid "Put the default instructions back. The saved custom text is lost."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:87
+#: includes/abilities/class-ai-abilities.php:92
 msgid "Check whether the AI can answer"
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:88
-msgid "Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, provider_not_allowed, no_sources or no_key. For a real answer, use sigma/ask-preview."
+#: includes/abilities/class-ai-abilities.php:93
+msgid "Whether the AI can answer now, without calling it (no cost): ai_status is empty when ready, else ai_off, no_provider, provider_not_allowed, no_sources or no_key. Names the agent's provider (id and label) and model. To check a key against the provider, use sigma/test-provider; for a real answer, sigma/ask-preview."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:93
+#: includes/abilities/class-ai-abilities.php:98
 #: includes/abilities/class-overview-abilities.php:40
 msgid "Whether the AI can answer now."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:94
+#: includes/abilities/class-ai-abilities.php:99
 msgid "Why not; empty when ready."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:95
-msgid "Provider."
+#: includes/abilities/class-ai-abilities.php:100
+#: includes/abilities/class-overview-abilities.php:42
+msgid "The agent's provider id."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:96
-#: includes/abilities/class-ai-abilities.php:143
+#: includes/abilities/class-ai-abilities.php:101
+#: includes/abilities/class-overview-abilities.php:43
+msgid "Its name."
+msgstr ""
+
+#: includes/abilities/class-ai-abilities.php:102
+#: includes/abilities/class-ai-abilities.php:149
 msgid "Model."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:104
+#: includes/abilities/class-ai-abilities.php:110
 msgid "Ask the Sigma AI a question (preview)"
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:105
+#: includes/abilities/class-ai-abilities.php:111
 msgid "Ask the AI a question the way a visitor would, optionally with draft instructions, and get its answer as plain text with the links and knowledge entries it used. Costs real tokens and counts in usage, but is not saved as a conversation. 20 an hour per user."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:111
+#: includes/abilities/class-ai-abilities.php:117
 msgid "The question."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:117
+#: includes/abilities/class-ai-abilities.php:123
 msgid "Draft instructions to try instead of the saved ones."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:121
+#: includes/abilities/class-ai-abilities.php:127
 msgid "Who said it."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:122
+#: includes/abilities/class-ai-abilities.php:128
 msgid "What was said."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:127
+#: includes/abilities/class-ai-abilities.php:133
 msgid "Earlier turns, oldest first; the last 6 are used."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:136
+#: includes/abilities/class-ai-abilities.php:142
 msgid "The answer, plain text with Markdown; never HTML to render."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:138
+#: includes/abilities/class-ai-abilities.php:144
 msgid "Whether the AI answered from the docs or knowledge."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:139
+#: includes/abilities/class-ai-abilities.php:145
 msgid "Whether the AI offered a human."
 msgstr ""
 
-#: includes/abilities/class-ai-abilities.php:146
+#: includes/abilities/class-ai-abilities.php:152
 msgid "Estimated cost, USD."
 msgstr ""
 
@@ -606,7 +616,159 @@ msgid "Whether visitors see the chat box."
 msgstr ""
 
 #: includes/abilities/class-overview-abilities.php:41
-msgid "Why it cannot answer: ai_off, provider_not_allowed, no_sources, no_key; empty when ready."
+msgid "Why it cannot answer: ai_off, no_provider, provider_not_allowed, no_sources, no_key; empty when ready."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:33
+msgid "Provider id: anthropic, openai, google, openrouter, mistral, xai, perplexity, azure, ollama, lmstudio, or custom-<n> (see sigma/list-providers)."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:36
+msgid "Provider id."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:37
+msgid "native, preset or custom."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:38
+msgid "Name."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:39
+msgid "Whether it needs an API key (local servers may not)."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:42
+msgid "Whether a key is set."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:43
+msgid "Where it comes from: settings, constant (wp-config.php), connectors, filter, unreadable or none."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:44
+msgid "The key's last 4 characters, to tell keys apart."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:49
+msgid "What uses it: the AI agent, with its model and whether AI answers are on."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:50
+msgid "Whether it can be called now."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:51
+msgid "Whether it is set up, so the agent can pick it."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:54
+msgid "The last connection test as it is set up now ({ ok, at, code }), or null."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:56
+msgid "OpenAI-compatible only: base_url, base_url_editable, api_version, deployment, test_model, name."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:62
+msgid "Whether something was removed."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:69
+msgid "Base URL: https, or http only to this server (Ollama, LM Studio). Azure, Ollama, LM Studio and custom ones only. A new address clears the stored key unless `key` comes with it."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:70
+msgid "Azure only: the API version, like 2024-10-21."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:71
+msgid "Azure only: the deployment name."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:72
+msgid "OpenAI-compatible only: the model sigma/test-provider uses."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:73
+msgid "Custom only: its name."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:77
+msgid "List API providers"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:78
+msgid "Every AI provider this site can use: whether it is set up, its key status (never the key; source and last 4 characters), its models with prices, its last connection test, and what uses it. The agent picks one with sigma/update-settings (agent_provider and the model)."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:85
+msgid "Set up an API provider"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:86
+msgid "Save a provider's API key (write-only; stored encrypted, never returned) and, for an OpenAI-compatible one, its connection. Only the fields given change. A new base URL on another host needs the key with it (it never removes a key); to remove a key, use sigma/remove-provider. A key set in wp-config.php wins over a saved one."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:93
+msgid "The API key. Write-only."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:106
+msgid "Add a custom API provider"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:107
+msgid "Add any OpenAI-compatible service (a gateway, a self-hosted model) by name and base URL, with an optional key. Returns the new provider; its id is custom-<n>. Set its model with sigma/update-settings (provider_models)."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:115
+msgid "The API key, if the service needs one. Write-only."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:128
+msgid "Remove an API provider"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:129
+msgid "Remove a custom provider entirely, or the stored key of any other one. Refused (provider_in_use) while the AI agent uses it: pick another provider first. A key in wp-config.php can only be removed there."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:140
+msgid "Test an API provider"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:141
+msgid "Send one tiny request (at most 16 output tokens, counted in usage) to check the key and the address. Returns ok, a code (ok, no_key, status_401, status_404, status_429, http_error, context_too_small…) and a message; the result shows on the API Providers tab."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:147
+msgid "The model to test with (OpenAI-compatible: then kept as its test model)."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:153
+msgid "Whether it connected."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:154
+msgid "Result code."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:155
+msgid "What it means."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:156
+msgid "Round trip, in milliseconds."
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:163
+msgid "Load an API provider's models"
+msgstr ""
+
+#: includes/abilities/class-provider-abilities.php:164
+msgid "Ask the provider for its model list (one request) and keep it, so its models can be picked. Not for Azure, whose deployments are named in the Azure portal."
 msgstr ""
 
 #: includes/abilities/class-security-abilities.php:30
@@ -670,7 +832,7 @@ msgid "Get Sigma settings"
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:45
-msgid "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, advanced), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from."
+msgid "Every Sigma setting grouped by section (chat_box, ai, human, mail, security, mcp), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from."
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:50
@@ -690,7 +852,7 @@ msgid "Update Sigma settings"
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:73
-msgid "Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. Secrets go through sigma/set-secret; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings."
+msgid "Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. The AI agent's provider is agent_provider (a provider that is set up: see sigma/list-providers), its model anthropic_model, openai_model, google_model or provider_models { id: model }. Secrets go through sigma/set-secret, provider keys through sigma/update-provider; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings."
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:79
@@ -718,7 +880,7 @@ msgid "Set or clear a Sigma secret"
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:110
-msgid "Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is."
+msgid "Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is. anthropic_key and openai_key are the Anthropic and OpenAI keys of sigma/update-provider; other providers' keys go through that ability."
 msgstr ""
 
 #: includes/abilities/class-settings-abilities.php:115
@@ -1011,6 +1173,7 @@ msgid "No OpenAI API key is set."
 msgstr ""
 
 #: includes/ai/class-providers.php:294
+#: includes/ai/class-providers.php:1091
 msgid "Test provider"
 msgstr ""
 
@@ -1019,20 +1182,59 @@ msgstr ""
 msgid "That does not look like an API key."
 msgstr ""
 
-#: includes/ai/class-providers.php:903
+#. translators: %d: most custom providers.
+#: includes/ai/class-providers.php:930
+msgid "A site can have up to %d custom providers. Remove one first."
+msgstr ""
+
+#: includes/ai/class-providers.php:941
+msgid "Enter the service's base URL."
+msgstr ""
+
+#: includes/ai/class-providers.php:1029
+msgid "The base URL must be https (http only for this server, such as Ollama)."
+msgstr ""
+
+#: includes/ai/class-providers.php:1032
+msgid "That address is the server's own cloud metadata service, not an AI provider."
+msgstr ""
+
+#: includes/ai/class-providers.php:1041
+msgid "A model or deployment name has letters, digits and . _ : / - @ only."
+msgstr ""
+
+#: includes/ai/class-providers.php:1049
+msgid "The Azure API version looks like 2024-10-21."
+msgstr ""
+
+#. translators: %d: most characters.
+#: includes/ai/class-providers.php:1088
+msgid "Give the provider a name of up to %d characters."
+msgstr ""
+
+#: includes/ai/class-providers.php:1099
+msgid "A built-in provider has this name."
+msgstr ""
+
+#: includes/ai/class-providers.php:1110
+msgid "Another custom provider has this name."
+msgstr ""
+
+#: includes/ai/class-providers.php:1311
 msgid "The AI provider has no API key. Add it in Settings → API Providers."
 msgstr ""
 
-#: includes/ai/class-providers.php:903
+#: includes/ai/class-providers.php:1311
 msgid "Choose a provider in Settings → API Providers."
 msgstr ""
 
-#: includes/ai/class-providers.php:978
+#: includes/ai/class-providers.php:1386
 #: includes/class-settings.php:843
 msgid "The AI agent uses this provider. Choose another provider in AI agent → Connection first."
 msgstr ""
 
-#: includes/ai/class-providers.php:1004
+#: includes/ai/class-providers.php:1412
+#: includes/services/class-providers-service.php:260
 msgid "There is no such provider."
 msgstr ""
 
@@ -2230,7 +2432,7 @@ msgid "While you chat, your browser keeps the conversation in this tab's session
 msgstr ""
 
 #. translators: 1: part, 2: parts.
-#: includes/rest/class-admin-controller.php:286
+#: includes/rest/class-admin-controller.php:296
 msgid "Part %1$d of %2$d. "
 msgstr ""
 
@@ -2320,11 +2522,11 @@ msgid_plural "Sigma: Cloudflare Turnstile could not be reached %d times this hou
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/services/class-ai-service.php:127
+#: includes/services/class-ai-service.php:144
 msgid "Ask a question of up to 2,000 characters."
 msgstr ""
 
-#: includes/services/class-ai-service.php:170
+#: includes/services/class-ai-service.php:187
 msgid "That is 20 previews this hour. Try again later."
 msgstr ""
 
@@ -2356,6 +2558,72 @@ msgstr ""
 
 #: includes/services/class-mail-service.php:61
 msgid "That is 5 test emails this hour. Try again later."
+msgstr ""
+
+#: includes/services/class-providers-service.php:136
+msgid "A new address clears the saved key. Send the key with it, or remove the key first with sigma/remove-provider."
+msgstr ""
+
+#: includes/services/class-providers-service.php:286
+msgid "Connected."
+msgstr ""
+
+#: includes/services/class-providers-service.php:296
+msgid "Connected (the model answered, without text, inside the 16-token test)."
+msgstr ""
+
+#: includes/services/class-providers-service.php:312
+#: includes/services/class-providers-service.php:321
+#: includes/services/class-providers-service.php:394
+msgid "No API key is set for this provider."
+msgstr ""
+
+#: includes/services/class-providers-service.php:318
+#: includes/services/class-providers-service.php:388
+#: build/admin/admin.js:4997
+msgid "Fill in the base URL first."
+msgstr ""
+
+#: includes/services/class-providers-service.php:325
+#: build/admin/admin.js:4999
+msgid "Fill in the Azure deployment and API version first."
+msgstr ""
+
+#: includes/services/class-providers-service.php:337
+#: build/admin/admin.js:4998
+msgid "Load models, then pick one to test with."
+msgstr ""
+
+#: includes/services/class-providers-service.php:385
+msgid "Azure OpenAI lists deployments in the Azure portal, not through this API. Type the deployment name."
+msgstr ""
+
+#: includes/services/class-providers-service.php:481
+msgid "The provider refused the key."
+msgstr ""
+
+#: includes/services/class-providers-service.php:482
+msgid "The provider does not know this model or address. Check the base URL and the model."
+msgstr ""
+
+#: includes/services/class-providers-service.php:483
+msgid "The provider is rate limiting this key, or its quota is used up."
+msgstr ""
+
+#: includes/services/class-providers-service.php:484
+msgid "The model's context is too small: pick a model with a larger context, or lower context_budget with sigma/update-settings."
+msgstr ""
+
+#: includes/services/class-providers-service.php:485
+msgid "The provider answered with a redirect. Sigma never follows one with your key; check the base URL."
+msgstr ""
+
+#: includes/services/class-providers-service.php:486
+msgid "The provider could not be reached from this server."
+msgstr ""
+
+#: includes/services/class-providers-service.php:487
+msgid "The provider answered with an error."
 msgstr ""
 
 #: includes/services/class-settings-service.php:98
@@ -4234,18 +4502,6 @@ msgstr ""
 
 #: build/admin/admin.js:4996
 msgid "There is no API key for this provider yet."
-msgstr ""
-
-#: build/admin/admin.js:4997
-msgid "Fill in the base URL first."
-msgstr ""
-
-#: build/admin/admin.js:4998
-msgid "Load models, then pick one to test with."
-msgstr ""
-
-#: build/admin/admin.js:4999
-msgid "Fill in the Azure deployment and API version first."
 msgstr ""
 
 #: build/admin/admin.js:5040
