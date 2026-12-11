@@ -174,13 +174,14 @@ final class Providers_Controller {
 	}
 
 	/**
-	 * POST /admin/providers/{id}/test: always 200, with ok and a code.
+	 * POST /admin/providers/{id}/test: 200 with ok and a code, or 429 rate_limited over 10 a minute.
 	 *
 	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
 	 */
-	public function test( \WP_REST_Request $request ): \WP_REST_Response {
+	public function test( \WP_REST_Request $request ) {
 		$model = $request->get_param( 'model' );
-		return new \WP_REST_Response( Providers_Service::test( (string) $request['id'], is_string( $model ) ? $model : null ) );
+		return self::respond( Providers_Service::test( (string) $request['id'], is_string( $model ) ? $model : null ) );
 	}
 
 	/**

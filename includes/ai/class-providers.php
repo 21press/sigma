@@ -376,6 +376,23 @@ final class Providers {
 	}
 
 	/**
+	 * Where a key goes: scheme, host and port (the default port filled in), lowercased; '' without a
+	 * host. A new port on the same host is another server (localhost:11434 is not localhost:1234). Pure.
+	 *
+	 * @param string $url URL.
+	 */
+	public static function url_origin( string $url ): string {
+		$parts = wp_parse_url( trim( $url ) );
+		$host  = is_array( $parts ) ? strtolower( (string) ( $parts['host'] ?? '' ) ) : '';
+		if ( '' === $host ) {
+			return '';
+		}
+		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
+		$port   = (int) ( $parts['port'] ?? ( 'http' === $scheme ? 80 : 443 ) );
+		return $scheme . '://' . $host . ':' . $port;
+	}
+
+	/**
 	 * Write items (only the fields an item has). The store is never autoloaded: only a request that
 	 * calls a provider, or an admin screen, reads it.
 	 *
@@ -814,7 +831,7 @@ final class Providers {
 		if ( is_wp_error( $clean ) ) {
 			return $clean;
 		}
-		$was = self::host( $id );
+		$was = self::url_origin( self::profile( $id )['base_url'] );
 		foreach ( $clean as $field => $value ) {
 			$item[ $field ] = $value;
 		}
@@ -833,7 +850,7 @@ final class Providers {
 			}
 			$item['key_enc']   = $enc[0];
 			$item['key_last4'] = $enc[1];
-		} elseif ( self::url_host( self::base_url_with( $id, $item['base_url'] ) ) !== $was ) {
+		} elseif ( self::url_origin( self::base_url_with( $id, $item['base_url'] ) ) !== $was ) {
 			$item['key_enc']   = '';
 			$item['key_last4'] = '';
 		}
@@ -913,7 +930,7 @@ final class Providers {
 			return false;
 		}
 		$clean = self::clean_connection( array( 'base_url' => $input['base_url'] ) );
-		return ! is_wp_error( $clean ) && self::url_host( self::base_url_with( $id, $clean['base_url'] ) ) !== self::host( $id );
+		return ! is_wp_error( $clean ) && self::url_origin( self::base_url_with( $id, $clean['base_url'] ) ) !== self::url_origin( self::profile( $id )['base_url'] );
 	}
 
 	/**
@@ -925,6 +942,35 @@ final class Providers {
 	 * @return string|\WP_Error The new id.
 	 */
 	public static function add_custom( string $name, string $base_url, string $key = '' ) {
+		// The same lock as the migration: two parallel adds never take the same custom-<n>.
+		$locked = false;
+		for ( $try = 0; $try < 20 && ! $locked; $try++ ) {
+			$locked = self::lock();
+			if ( ! $locked ) {
+				usleep( 100000 );
+			}
+		}
+		if ( ! $locked ) {
+			return new \WP_Error( 'busy', __( 'Another change to the providers is being saved. Try again in a moment.', 'sigma' ), array( 'status' => 503 ) );
+		}
+		try {
+			wp_cache_delete( self::OPTION, 'options' );
+			self::flush();
+			return self::add_custom_locked( $name, $base_url, $key );
+		} finally {
+			self::unlock();
+		}
+	}
+
+	/**
+	 * Add_custom() while holding the lock.
+	 *
+	 * @param string $name     Name.
+	 * @param string $base_url Base URL.
+	 * @param string $key      Key, or ''.
+	 * @return string|\WP_Error
+	 */
+	private static function add_custom_locked( string $name, string $base_url, string $key ) {
 		if ( count( self::custom_ids() ) >= self::CUSTOM_MAX ) {
 			/* translators: %d: most custom providers. */
 			return self::invalid( 'name', sprintf( __( 'A site can have up to %d custom providers. Remove one first.', 'sigma' ), self::CUSTOM_MAX ) );
@@ -1065,12 +1111,26 @@ final class Providers {
 		}
 		$ips = filter_var( $host, FILTER_VALIDATE_IP ) ? array( $host ) : (array) gethostbynamel( $host );
 		foreach ( $ips as $ip ) {
-			$ip = (string) $ip;
+			$ip = self::unmapped( (string) $ip );
 			if ( str_starts_with( $ip, '169.254.' ) || 0 === stripos( $ip, 'fe80:' ) || 0 === stripos( $ip, 'fd00:ec2::' ) ) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * An IPv4-mapped IPv6 address (::ffff:169.254.169.254, ::ffff:a9fe:a9fe) as its IPv4 address; any
+	 * other address as given.
+	 *
+	 * @param string $ip IP address.
+	 */
+	public static function unmapped( string $ip ): string {
+		$packed = filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ? inet_pton( $ip ) : false;
+		if ( is_string( $packed ) && 16 === strlen( $packed ) && str_repeat( "\0", 10 ) . "\xff\xff" === substr( $packed, 0, 12 ) ) {
+			return (string) inet_ntop( substr( $packed, 12 ) );
+		}
+		return $ip;
 	}
 
 	/**

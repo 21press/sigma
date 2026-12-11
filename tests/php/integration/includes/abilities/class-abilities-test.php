@@ -342,6 +342,7 @@ final class Abilities_Test extends Integration_Test_Case {
 			)
 		);
 		$this->assertSame( 400, $moved->get_status(), 'a new host without the key is refused' );
+		$this->assertSame( 'key_required', $moved->as_error()->get_error_code() );
 		$this->assertSame( 'base_url', $moved->as_error()->get_error_data()['field'] );
 		$this->assertStringContainsString( 'sigma/remove-provider', $moved->as_error()->get_error_message() );
 		$this->assertSame( self::SECRETS['provider_key'], \TwentyOnePress\Sigma\AI\Providers::key( $id ), 'the key stays' );

@@ -457,6 +457,72 @@ final class Providers_Controller_Test extends Integration_Test_Case {
 		$this->assertSame( 'key', $no_key->get_data()['data']['field'] );
 	}
 
+	public function test_tests_and_model_loads_are_limited_to_10_a_minute_per_provider_per_user(): void {
+		$this->call( 'POST', '/admin/providers/ollama', array( 'base_url' => 'http://localhost:11434/v1' ) );
+		for ( $i = 0; $i < 6; $i++ ) {
+			$this->assertSame( 200, $this->call( 'POST', '/admin/providers/ollama/test', array( 'model' => 'llama-4' ) )->get_status() );
+		}
+		for ( $i = 0; $i < 4; $i++ ) {
+			$this->assertSame( 200, $this->call( 'POST', '/admin/providers/ollama/models/refresh' )->get_status(), 'shared with Load models' );
+		}
+		$calls = count( $this->calls );
+		foreach ( array( '/admin/providers/ollama/test', '/admin/providers/ollama/models/refresh' ) as $route ) {
+			$over = $this->call( 'POST', $route, array( 'model' => 'llama-4' ) );
+			$this->assertSame( 429, $over->get_status(), $route );
+			$this->assertSame( 'rate_limited', $over->get_data()['code'] );
+			$this->assertGreaterThan( 0, $over->get_data()['data']['retry_after'] );
+		}
+		$this->assertCount( $calls, $this->calls, 'no request past the limit' );
+
+		$this->call( 'POST', '/admin/providers/lmstudio', array( 'base_url' => 'http://localhost:1234/v1' ) );
+		$this->assertSame( 200, $this->call( 'POST', '/admin/providers/lmstudio/test', array( 'model' => 'qwen-3' ) )->get_status(), 'per provider' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 200, $this->call( 'POST', '/admin/providers/ollama/test', array( 'model' => 'llama-4' ) )->get_status(), 'per user' );
+
+		for ( $i = 0; $i < 12; $i++ ) {
+			$this->assertSame( 'no_key', $this->call( 'POST', '/admin/providers/google/test' )->get_data()['code'], 'a check that sends nothing is not counted' );
+		}
+	}
+
+	public function test_a_site_has_at_most_50_custom_providers_and_parallel_adds_never_share_an_id(): void {
+		for ( $i = 1; $i <= Providers::CUSTOM_MAX; $i++ ) {
+			$this->assertSame( "custom-{$i}", Providers::add_custom( "Lab {$i}", 'https://lab.example.com/v1' ) );
+		}
+		$over = $this->call(
+			'POST',
+			'/admin/providers/custom',
+			array(
+				'name'     => 'One more',
+				'base_url' => 'https://lab.example.com/v1',
+			)
+		);
+		$this->assertSame( 400, $over->get_status() );
+		$this->assertSame( 'name', $over->get_data()['data']['field'] );
+		$this->assertCount( 50, Providers::custom_ids() );
+
+		Providers::delete_custom( 'custom-50' );
+		$this->assertTrue( Providers::lock(), 'another request is adding one' );
+		$busy = Providers::add_custom( 'Waiting', 'https://lab.example.com/v1' );
+		$this->assertInstanceOf( \WP_Error::class, $busy, 'it waits, then gives up instead of taking the same id' );
+		$this->assertSame( 503, $busy->get_error_data()['status'] );
+		global $wpdb;
+		$wpdb->delete( $wpdb->options, array( 'option_name' => Providers::LOCK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 'custom-51', Providers::add_custom( 'Waiting', 'https://lab.example.com/v1' ) );
+		$this->assertFalse( (bool) get_option( Providers::LOCK ), 'the lock is let go' );
+	}
+
+	public function test_a_new_port_is_a_new_server_and_mapped_metadata_addresses_are_refused(): void {
+		$this->call( 'POST', '/admin/providers/ollama', array( 'base_url' => 'http://localhost:11434/v1', 'key' => self::KEYS['custom'] ) );
+		$this->assertSame( self::KEYS['custom'], Providers::key( 'ollama' ) );
+		$this->call( 'POST', '/admin/providers/ollama', array( 'base_url' => 'http://localhost:9999/v1' ) );
+		$this->assertSame( '', Providers::key( 'ollama' ), 'another port never gets the key' );
+		foreach ( array( 'https://[::ffff:169.254.169.254]/v1', 'https://[::ffff:a9fe:a9fe]/v1' ) as $url ) {
+			$refused = $this->call( 'POST', '/admin/providers/ollama', array( 'base_url' => $url ) );
+			$this->assertSame( 400, $refused->get_status(), $url );
+			$this->assertSame( 'base_url', $refused->get_data()['data']['field'], $url );
+		}
+	}
+
 	public function test_the_abilities_route_lists_all_40_with_their_flags_also_when_off(): void {
 		foreach ( array( true, false ) as $on ) {
 			Settings::update( array( 'abilities_enabled' => $on ) );

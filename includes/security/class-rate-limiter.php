@@ -64,6 +64,7 @@ final class Rate_Limiter {
 			'handoff_global_hour'    => array( 30, HOUR_IN_SECONDS ),
 			'preview_admin_hour'     => array( 20, HOUR_IN_SECONDS ), // Settings → "Try with real AI" and sigma/ask-preview, per user (§7.7, §20.3).
 			'mail_test_hour'         => array( 5, HOUR_IN_SECONDS ), // "Send test email" and sigma/send-test-email, per user (§20.3).
+			'provider_call_minute'   => array( 10, MINUTE_IN_SECONDS ), // Test connection, Load models and their abilities, per provider per user (§21.5).
 		);
 		/**
 		 * Filters the rate limits.

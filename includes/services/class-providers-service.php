@@ -15,6 +15,7 @@ use TwentyOnePress\Sigma\AI\Answer;
 use TwentyOnePress\Sigma\AI\Prompt;
 use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Pricing;
+use TwentyOnePress\Sigma\Security\Rate_Limiter;
 use TwentyOnePress\Sigma\Settings;
 use TwentyOnePress\Sigma\Usage;
 
@@ -133,7 +134,14 @@ final class Providers_Service {
 			return $valid;
 		}
 		if ( $keep_key && Providers::clears_key( $id, $fields ) ) {
-			return Providers::invalid( 'base_url', __( 'A new address clears the saved key. Send the key with it, or remove the key first with sigma/remove-provider.', 'sigma' ) );
+			return new \WP_Error(
+				'key_required',
+				__( 'A new address needs its key in the same call, or use sigma/remove-provider.', 'sigma' ),
+				array(
+					'status' => 400,
+					'field'  => 'base_url',
+				)
+			);
 		}
 		$key = isset( $fields['key'] ) && is_string( $fields['key'] ) ? $fields['key'] : null;
 		if ( null !== $key && '' === trim( $key ) ) {
@@ -253,15 +261,19 @@ final class Providers_Service {
 	 *
 	 * @param string      $id    Provider id.
 	 * @param string|null $model Model to test with.
-	 * @return array{ok: bool, code: string, message: string, latency_ms: int}
+	 * @return array{ok: bool, code: string, message: string, latency_ms: int}|\WP_Error The WP_Error only for the limit (429).
 	 */
-	public static function test( string $id, ?string $model = null ): array {
+	public static function test( string $id, ?string $model = null ) {
 		if ( ! Providers::exists( $id ) ) {
 			return self::result( false, 'unknown_provider', __( 'There is no such provider.', 'sigma' ), 0 );
 		}
 		$model = self::test_model( $id, trim( (string) $model ) );
 		if ( is_array( $model ) ) {
 			return $model;
+		}
+		$limited = self::limited( $id );
+		if ( $limited ) {
+			return $limited;
 		}
 		$provider = Providers::client( $id );
 		$started  = microtime( true );
@@ -338,6 +350,27 @@ final class Providers_Service {
 	}
 
 	/**
+	 * Count one call to a provider (§21.5: Test connection and Load models spend the owner's money):
+	 * 10 a minute per provider per user. The 429, or null.
+	 *
+	 * @param string $id Provider id.
+	 */
+	private static function limited( string $id ): ?\WP_Error {
+		$wait = Rate_Limiter::hit( 'provider_call_minute', 'u' . get_current_user_id() . ':' . $id );
+		if ( $wait <= 0 ) {
+			return null;
+		}
+		return new \WP_Error(
+			'rate_limited',
+			__( 'That is 10 calls to this provider in a minute. Try again shortly.', 'sigma' ),
+			array(
+				'status'      => 429,
+				'retry_after' => $wait,
+			)
+		);
+	}
+
+	/**
 	 * Load a provider's model list from the provider and keep it.
 	 *
 	 * @param string $id Provider id.
@@ -392,6 +425,10 @@ final class Providers_Service {
 		}
 		if ( '' === $key && Providers::needs_key( $id ) ) {
 			return Providers::invalid( 'key', __( 'No API key is set for this provider.', 'sigma' ) );
+		}
+		$limited = self::limited( $id );
+		if ( $limited ) {
+			return $limited;
 		}
 		$response = wp_remote_get(
 			$url,
