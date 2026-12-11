@@ -38,14 +38,14 @@ test( 'each category is a closed disclosure with its counts; texts show `code`, 
 	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 changes data · 2 delete' );
 	await expect( page.locator( 'details[data-category="sigma-overview"] .mcp__category-sum' ) ).toHaveText( '1 ability' );
 	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeHidden();
+	// Desktop: closed, the whole page fits in about one screen.
+	if ( ( page.viewportSize()?.width ?? 0 ) >= 1000 ) expect( await page.evaluate( () => document.documentElement.scrollHeight ) ).toBeLessThan( 2000 );
 	await settings.locator( 'summary' ).click();
 	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeVisible();
 	await expect( settings.locator( '[data-ability="sigma/update-settings"] .mcp__ability-desc code' ).first() ).toHaveText( 'settings' );
 	expect( await page.locator( '.mcp__ability-desc, .mcp__category .setting__note' ).evaluateAll( ( els ) => els.filter( ( e ) => e.textContent!.includes( '`' ) ).length ) ).toBe( 0 );
 	// The count is a count, not a status: no dot.
 	expect( await page.locator( '.mcp__list-head .badge' ).evaluate( ( el ) => getComputedStyle( el, '::before' ).display ) ).toBe( 'none' );
-	// Desktop: closed, the whole page fits in about one screen.
-	if ( ( page.viewportSize()?.width ?? 0 ) >= 1000 ) expect( await page.evaluate( () => document.documentElement.scrollHeight ) ).toBeLessThan( 2000 );
 } );
 
 test( 'access off: the list is not faded (it stays readable), the notice says why', async ( { page } ) => {
@@ -128,6 +128,8 @@ test( 'keyboard: Tab reaches the switch, Space flips and saves it', async ( { pa
 
 test( 'light and dark (the switcher, clicked): notes, hints and descriptions are readable, 4.5:1 or more', async ( { page } ) => {
 	await page.goto( '/wp-admin/admin.php?page=sigma-mcp&mcp=both' );
+	// Open every category (real clicks): text in a closed disclosure isn't rendered, so its colours aren't current.
+	for ( const summary of await page.locator( 'details.mcp__category > summary' ).all() ) await summary.click();
 	const ratios = () =>
 		page.evaluate( () => {
 			// color-mix() badges compute to color(srgb r g b) with 0–1 channels; rgb() has 0–255.

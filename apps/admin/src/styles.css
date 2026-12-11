@@ -311,6 +311,12 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 	.sigma-admin.sigma-admin[data-theme-switching] *:not(.theme-toggle__icon) {
 		transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease, box-shadow 200ms ease !important;
 	}
+
+	/* Inside a disclosure (MCP Access categories, System rules), Firefox can leave the fade stuck at its start
+	   (light text on the dark page) until a reload: there the colours switch at once. */
+	.sigma-admin.sigma-admin[data-theme-switching] details *:not(.theme-toggle__icon) {
+		transition: none !important;
+	}
 }
 
 /* The plugin's own notices (0.2.5), first in the page body: text on the left, the action and × on the right. */

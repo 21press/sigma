@@ -69,7 +69,7 @@ test.describe( 'an upgraded 0.2.5 site (§21.4: nothing breaks, no admin action)
 		await page.goto( '/wp-admin/admin.php?page=sigma&providers=upgraded&notices=moved#agent' );
 		const n = page.locator( '[data-notice="providers-moved"]' );
 		await expect( n.getByRole( 'link', { name: 'Open API Providers' } ) ).toBeVisible();
-		await n.getByRole( 'link', { name: 'Open API Providers' } ).click();
+		await page.locator( '.tabs__tab', { hasText: 'API Providers' } ).click();
 		await expect( page.locator( '.prow' ) ).toHaveCount( 1 );
 		await expect( n ).toContainText( 'Your AI provider moved' );
 		await expect( n.getByRole( 'link', { name: 'Open API Providers' } ) ).toHaveCount( 0 );
