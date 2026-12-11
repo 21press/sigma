@@ -128,3 +128,20 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 	await expect( page.locator( '.sigma-admin[data-theme="light"]' ) ).toBeVisible();
 	await expect.poll( bodyBg ).toBe( light ); // back to wp-admin's own page in light
 } );
+
+test( 'dark: hints on the accent-soft fill (a picked Setup tile, the active Select option) use the lighter secondary text, AA', async ( { page } ) => {
+	// The wizard has no switch: dark is picked on Settings and kept (localStorage).
+	await page.goto( '/?screen=settings&providers=empty#agent' );
+	await toggle( page ).click();
+	await page.goto( '/?screen=settings&providers=empty#setup' );
+	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
+	const secondary = ( sel: string ) => page.locator( sel ).first().evaluate( ( el ) => getComputedStyle( el ).getPropertyValue( '--color-text-secondary' ).trim().toLowerCase() );
+	await page.locator( '.ptile' ).first().click();
+	await expect( page.locator( '.ptile.is-on' ) ).toHaveCount( 1 );
+	await expect.poll( () => secondary( '.ptile.is-on' ) ).toBe( '#a7aaad' );
+	await expect.poll( () => secondary( '.ptile:not(.is-on)' ) ).toBe( '#949494' );
+	await page.goto( '/?screen=settings&providers=many#agent' );
+	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
+	await page.locator( '#da-provider' ).click();
+	await expect.poll( () => secondary( '.select__option.is-active' ) ).toBe( '#a7aaad' );
+} );
