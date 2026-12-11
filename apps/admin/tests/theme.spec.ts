@@ -32,6 +32,14 @@ test( 'a switch named "Dark look": click toggles aria-checked, data-theme and th
 	const box = ( await sw.boundingBox() )!;
 	expect( Math.round( box.width ) ).toBe( 56 );
 	expect( Math.round( box.height ) ).toBe( 28 );
+	// The thumb's edge is the kit's strong border (3:1 against the track); hover strengthens the track's edge, not its fill.
+	const strong = await tokenColour( page, '--color-border-strong' );
+	expect( await page.locator( '.theme-toggle__thumb' ).evaluate( ( el ) => getComputedStyle( el ).borderTopColor ) ).toBe( strong );
+	const fill = await sw.evaluate( ( el ) => getComputedStyle( el ).backgroundColor );
+	await sw.hover();
+	await expect.poll( () => sw.evaluate( ( el ) => getComputedStyle( el ).borderTopColor ) ).toBe( strong );
+	expect( await sw.evaluate( ( el ) => getComputedStyle( el ).backgroundColor ) ).toBe( fill );
+	await page.mouse.move( 5, 500 );
 	// The icons are decoration: the switch's name is its only label.
 	await expect( page.locator( '.plugin__theme-toggle .theme-toggle__icon[aria-hidden="true"]' ) ).toHaveCount( 2 );
 
@@ -101,7 +109,9 @@ test( 'reduced motion: no slide, no fade, no colour ease; it switches at once @m
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
 	expect( still( await durations() ), JSON.stringify( await durations() ) ).toBe( true );
-	await expect.poll( () => thumbSide( page ), { timeout: 100, intervals: [ 16 ] } ).toBe( 'right' );
+	// No slide: the durations above prove it; the side is read with a normal budget (each read is a round trip,
+	// which alone can pass 100 ms on mobile WebKit).
+	await expect.poll( () => thumbSide( page ), { timeout: 2000 } ).toBe( 'right' );
 } );
 
 test( 'a short screen: the open live preview stops below Sigma\'s header, so the switcher stays clickable', async ( { page } ) => {
