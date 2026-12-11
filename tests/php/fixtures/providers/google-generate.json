@@ -1,0 +1,12 @@
+{
+  "candidates": [
+    {
+      "content": { "role": "model", "parts": [ { "text": "Thinking about features", "thought": true }, { "text": "  Switch on Snippets under Features [1].  " } ] },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 4200, "candidatesTokenCount": 25, "cachedContentTokenCount": 4000, "thoughtsTokenCount": 40, "totalTokenCount": 4265 },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "fixture-1"
+}

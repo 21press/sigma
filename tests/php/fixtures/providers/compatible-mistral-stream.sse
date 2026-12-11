@@ -1,0 +1,8 @@
+data: {"id":"cmpl-1","object":"chat.completion.chunk","created":1790000000,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"cmpl-1","object":"chat.completion.chunk","created":1790000000,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"content":"Switch on Snippets "},"finish_reason":null}]}
+
+data: {"id":"cmpl-1","object":"chat.completion.chunk","created":1790000000,"model":"mistral-small-latest","choices":[{"index":0,"delta":{"content":"under Features."},"finish_reason":"stop"}],"usage":{"prompt_tokens":3000,"total_tokens":3012,"completion_tokens":12}}
+
+data: [DONE]
+

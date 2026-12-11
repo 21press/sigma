@@ -43,6 +43,7 @@ final class Providers_Test extends Unit_Test_Case {
 			'includes/ai/class-anthropic-provider.php',
 			'includes/ai/class-openai-provider.php',
 			'includes/ai/class-mock-provider.php',
+			'includes/ai/class-google-provider.php',
 			'includes/ai/class-providers.php'
 		);
 		$this->options = array();
@@ -86,7 +87,14 @@ final class Providers_Test extends Unit_Test_Case {
 	}
 
 	public function test_the_key_order_is_constant_then_stored_then_connectors_then_filter(): void {
-		$this->store( array( 'anthropic' => array( 'key_enc' => Settings::encrypt( self::ANTHROPIC ), 'key_last4' => 'anth' ) ) );
+		$this->store(
+			array(
+				'anthropic' => array(
+					'key_enc'   => Settings::encrypt( self::ANTHROPIC ),
+					'key_last4' => 'anth',
+				),
+			)
+		);
 		$this->assertSame( self::ANTHROPIC, Providers::key( 'anthropic' ), 'stored, no constant' );
 		$this->assertSame( 'settings', Providers::status( 'anthropic' )['source'] );
 
@@ -104,7 +112,14 @@ final class Providers_Test extends Unit_Test_Case {
 	}
 
 	public function test_an_unreadable_stored_key_never_falls_through_to_connectors(): void {
-		$this->store( array( 'anthropic' => array( 'key_enc' => base64_encode( str_repeat( 'x', 60 ) ), 'key_last4' => 'AbCd' ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->store(
+			array(
+				'anthropic' => array(
+					'key_enc'   => base64_encode( str_repeat( 'x', 60 ) ),
+					'key_last4' => 'AbCd',
+				),
+			)
+		); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		$this->assertSame( '', Providers::key( 'anthropic' ) );
 		$this->assertSame( 'unreadable', Providers::status( 'anthropic' )['source'] );
 	}
@@ -207,7 +222,14 @@ final class Providers_Test extends Unit_Test_Case {
 	}
 
 	public function test_used_by_names_the_agent_and_remove_is_blocked_while_it_uses_it(): void {
-		$this->store( array( 'anthropic' => array( 'key_enc' => Settings::encrypt( self::ANTHROPIC ), 'key_last4' => 'anth' ) ) );
+		$this->store(
+			array(
+				'anthropic' => array(
+					'key_enc'   => Settings::encrypt( self::ANTHROPIC ),
+					'key_last4' => 'anth',
+				),
+			)
+		);
 		$this->settings(
 			array(
 				'agent_provider'  => 'anthropic',
@@ -254,13 +276,51 @@ final class Providers_Test extends Unit_Test_Case {
 		$this->assertSame( 'https://api.mistral.ai/v1', Providers::profile( 'mistral' )['base_url'] );
 	}
 
+	public function test_each_id_gets_its_own_driver(): void {
+		$this->store(
+			array(
+				'google'   => array( 'key_enc' => Settings::encrypt( 'google-fixture-key-0000' ) ),
+				'ollama'   => array( 'base_url' => 'http://localhost:11434/v1' ),
+				'custom-1' => array(
+					'base_url' => 'https://llm.example.com/v1',
+					'name'     => 'Lab',
+				),
+			),
+			array( 'custom-1' )
+		);
+		$drivers = array();
+		foreach ( array( 'anthropic', 'openai', 'google', 'mistral', 'ollama', 'custom-1', 'mock' ) as $id ) {
+			$client         = Providers::client( $id );
+			$drivers[ $id ] = array( ( new \ReflectionClass( $client ) )->getShortName(), $client->id() );
+		}
+		$this->assertSame(
+			array(
+				'anthropic' => array( 'Anthropic_Provider', 'anthropic' ),
+				'openai'    => array( 'OpenAI_Provider', 'openai' ),
+				'google'    => array( 'Google_Provider', 'google' ),
+				'mistral'   => array( 'OpenAI_Provider', 'mistral' ),
+				'ollama'    => array( 'OpenAI_Provider', 'ollama' ),
+				'custom-1'  => array( 'OpenAI_Provider', 'custom-1' ),
+				'mock'      => array( 'Mock_Provider', 'mock' ),
+			),
+			$drivers
+		);
+	}
+
 	public function test_a_keyless_preset_is_set_up_only_once_something_was_saved_for_it(): void {
 		$this->store( array() );
 		$this->assertFalse( Providers::configured( 'ollama' ), 'an untouched preset is not listed as set up' );
 		$this->store( array( 'ollama' => array( 'base_url' => 'http://localhost:11434/v1' ) ) );
 		$this->assertTrue( Providers::configured( 'ollama' ) );
 		$this->assertFalse( Providers::configured( 'openrouter' ), 'a hosted preset needs its key' );
-		$this->store( array( 'azure' => array( 'key_enc' => Settings::encrypt( 'azure-fixture-key-0000' ), 'base_url' => 'https://res.openai.azure.com' ) ) );
+		$this->store(
+			array(
+				'azure' => array(
+					'key_enc'  => Settings::encrypt( 'azure-fixture-key-0000' ),
+					'base_url' => 'https://res.openai.azure.com',
+				),
+			)
+		);
 		$this->assertFalse( Providers::configured( 'azure' ), 'Azure needs its deployment and API version' );
 	}
 
@@ -294,7 +354,10 @@ final class Providers_Test extends Unit_Test_Case {
 		define( 'SIGMA_AZURE_HOST', 'res.openai.azure.com' );
 		$this->store(
 			array(
-				'anthropic' => array( 'key_enc' => Settings::encrypt( self::ANTHROPIC ), 'key_last4' => 'anth' ),
+				'anthropic' => array(
+					'key_enc'   => Settings::encrypt( self::ANTHROPIC ),
+					'key_last4' => 'anth',
+				),
 				'azure'     => array( 'base_url' => 'https://res.openai.azure.com' ),
 			)
 		);
@@ -309,7 +372,7 @@ final class Providers_Test extends Unit_Test_Case {
 	 * The constant case of the §21.6 gate, without WordPress: the migration, the key, the choice.
 	 */
 	private function assert_constant_upgrade(): void {
-		$before = $this->options[ Settings::OPTION ];
+		$before                                   = $this->options[ Settings::OPTION ];
 		$this->options['delta_assistant_version'] = '0.2.5';
 		global $wpdb;
 		$wpdb = new class() { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A stand-in for the lock's queries.

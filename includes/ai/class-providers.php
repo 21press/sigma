@@ -931,9 +931,13 @@ final class Providers {
 		if ( $custom instanceof Provider ) {
 			return $custom;
 		}
+		if ( self::is_compat( $id ) ) {
+			return OpenAI_Provider::compatible( $id, self::profile( $id ), self::key( $id ) );
+		}
 		return match ( $id ) {
 			'mock'   => new Mock_Provider(),
 			'openai' => new OpenAI_Provider( self::key( 'openai' ) ),
+			'google' => new Google_Provider( self::key( 'google' ) ),
 			default  => new Anthropic_Provider( self::key( 'anthropic' ) ),
 		};
 	}

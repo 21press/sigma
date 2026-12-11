@@ -1,0 +1,9 @@
+{
+  "id": "chatcmpl-123",
+  "object": "chat.completion",
+  "created": 1790000000,
+  "model": "llama3.3",
+  "system_fingerprint": "fp_ollama",
+  "choices": [ { "index": 0, "message": { "role": "assistant", "content": "Switch on Snippets under Features." }, "finish_reason": "stop" } ],
+  "usage": { "prompt_tokens": 2900, "completion_tokens": 9, "total_tokens": 2909 }
+}
