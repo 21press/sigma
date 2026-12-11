@@ -143,6 +143,12 @@ if ( providersQ === 'many' ) {
 	pstore.push( { id: 'custom-1', kind: 'custom', label: 'Company gateway', needs_key: false, key: { set: true, source: 'settings', last4: '9q8w' }, models: [], test: { ok: false, at: new Date( Date.now() - 600e3 ).toISOString(), code: 'status_401' }, connection: { base_url: 'https://llm.example.com/v1', base_url_editable: true, api_version: '', deployment: '', test_model: '', name: 'Company gateway' } } );
 	nextCustom = 2;
 }
+// ?constkey=openai: OpenAI's key in wp-config.php, with a last test saved here (Remove provider resets the test only).
+if ( q.get( 'constkey' ) === 'openai' ) {
+	const o = pfind( 'openai' )!;
+	o.key = { set: true, source: 'constant', last4: 'c0n5' };
+	o.test = { ok: true, at: new Date( Date.now() - 3600e3 ).toISOString(), code: 'ok' };
+}
 if ( providersQ === 'empty' ) {
 	settingsState.settings.mock_allowed = false;
 	settingsState.settings.provider = 'anthropic';
@@ -157,6 +163,8 @@ const describe = ( p: PItem ) => ( {
 	...JSON.parse( JSON.stringify( p ) ),
 	ready: isConfigured( p ),
 	configured: isConfigured( p ),
+	// WPD's contract (ARCH 96ba29ea): something saved here to remove; a key from wp-config.php or Connectors alone isn't.
+	removable: p.kind === 'custom' || ( p.key.set && p.key.source === 'settings' ) || !! p.saved || !! p.test,
 	used_by: settingsState.settings.agent_provider === p.id ? [ { feature: 'agent', use: 'answers', model: agentModel( p.id ), on: !! settingsState.settings.ai_enabled } ] : [],
 } );
 const inUse = ( id: string ) => {
@@ -194,8 +202,19 @@ function providersRoute( p: string, method: string, body: Record< string, unknow
 	if ( ! item ) throw fail( 404, 'unknown_provider', 'There is no such provider.' );
 	const sub = m[ 2 ] || '';
 	if ( sub === '' && method === 'DELETE' ) {
-		if ( item.kind !== 'custom' ) throw fail( 404, 'rest_no_route', 'No route.' );
 		inUse( item.id );
+		if ( item.kind !== 'custom' ) {
+			// Any other provider is reset to empty: fields, stored key, models and last test. A key from
+			// wp-config.php or Connectors stays where it is.
+			if ( item.key.source === 'settings' ) setKey( item, '' );
+			item.test = null;
+			item.saved = false;
+			if ( item.connection ) {
+				item.connection = { ...item.connection, base_url: PRESET_URL[ item.id ], api_version: '', deployment: '', test_model: '' };
+				item.models = [];
+			}
+			return { removed: true, cleared: [], provider: describe( item ) };
+		}
 		pstore.splice( pstore.indexOf( item ), 1 );
 		return { removed: true, cleared: [] };
 	}

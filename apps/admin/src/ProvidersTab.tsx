@@ -6,7 +6,7 @@
  * (OpenAI-compatible) can be added several times (custom-<n>). Saves go to /admin/providers/*, never /admin/settings.
  * Left out on purpose (§21.1): a spend cap and embeddings.
  */
-import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createInterpolateElement } from '@wordpress/element';
 import { del, errorText, get, post, type ApiError } from './api';
@@ -189,8 +189,11 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 		window.addEventListener( 'beforeunload', warn );
 		return () => window.removeEventListener( 'beforeunload', warn );
 	}, [] );
+	// One draft object for the whole screen: the card resets its fields when `info.connection` changes, so a fresh
+	// object on every render (a toast going away, a list update) wiped what the admin was typing into a new Custom entry.
+	const draftCustom = useMemo( newCustom, [] );
 	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? { ...p, ...item } : p ) ) );
-	const current = adding === NEW_CUSTOM ? newCustom() : list?.find( ( p ) => p.id === ( adding ?? open ) );
+	const current = adding === NEW_CUSTOM ? draftCustom : list?.find( ( p ) => p.id === ( adding ?? open ) );
 	/** Unsaved edits in the open card: ask first, then go. */
 	const guard = ( go: () => void ) => {
 		if ( dirty.current && current ) setAsk( { label: labelOf( current ), go } );
@@ -202,7 +205,7 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 	};
 	const rows = ( list ?? [] ).filter( isSetUp ).sort( ( a, b ) => labelOf( a ).localeCompare( labelOf( b ) ) );
 	// The Add list: every provider not set up yet, in the server's order, and Custom always.
-	const free = [ ...( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding ), ...( adding === NEW_CUSTOM ? [] : [ newCustom() ] ) ];
+	const free = [ ...( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding ), ...( adding === NEW_CUSTOM ? [] : [ draftCustom ] ) ];
 	const section = ( p: ProviderInfo, isNew = false ) => (
 		<ProviderSection
 			key={ p.id }
@@ -246,12 +249,21 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 					setFocus( 'da-add-open' );
 				}
 			} }
-			onRemoved={ () => {
+			onRemoved={ ( after ) => {
 				onChanged();
-				// A Custom entry deleted: its row goes.
-				setList( ( l ) => ( l ?? [] ).filter( ( x ) => x.id !== p.id ) );
 				leave();
 				setOpen( null );
+				setSavedNote( null );
+				// A Custom entry is deleted: its row goes. Any other provider is reset; its row stays only while a key
+				// from wp-config.php or Connectors still sets it up, otherwise it is back in the Add list.
+				if ( after ) replace( after );
+				else setList( ( l ) => ( l ?? [] ).filter( ( x ) => x.id !== p.id ) );
+				if ( after && isSetUp( after ) ) {
+					/* translators: %s: the provider's name. */
+					setToast( sprintf( __( 'The saved %s settings were removed. Its key from outside Sigma still works.', 'sigma' ), labelOf( p ) ) );
+					setFocus( `da-prow-${ p.id }` );
+					return;
+				}
 				/* translators: %s: the provider's name. */
 				setToast( sprintf( __( '%s removed.', 'sigma' ), labelOf( p ) ) );
 				setFocus( 'da-add-open' );
@@ -485,7 +497,8 @@ type SectionProps = {
 	onDirty: ( dirty: boolean ) => void;
 	onCancel: () => void;
 	onSaved: ( item: ProviderInfo, text: string ) => void;
-	onRemoved?: () => void;
+	/** After Remove provider: the reset provider from the server, or nothing for a deleted Custom entry. */
+	onRemoved?: ( after?: ProviderInfo ) => void;
 	onTested: ( r: ProviderTest ) => void;
 };
 
@@ -503,6 +516,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	const [ error, setError ] = useState( '' );
 	const [ nameError, setNameError ] = useState( '' );
 	const [ blocked, setBlocked ] = useState< ProviderUse[] | null >( null );
+	const [ blockedEntry, setBlockedEntry ] = useState( false );
 	const [ confirming, setConfirming ] = useState< 'key' | 'entry' | null >( null );
 	// A new answer from the server (after a save) is the new baseline.
 	useEffect( () => setConn( baseline() ), [ info.connection ] ); // eslint-disable-line react-hooks/exhaustive-deps
@@ -536,8 +550,10 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 			return true;
 		} catch ( e ) {
 			const err = e as ApiError & { data?: { used_by?: ProviderUse[] } };
-			if ( err?.code === 'provider_in_use' ) setBlocked( err.data?.used_by ?? uses );
-			else if ( err?.data?.field === 'name' ) setNameError( errorText( e ) );
+			if ( err?.code === 'provider_in_use' ) {
+				setBlockedEntry( false );
+				setBlocked( err.data?.used_by ?? uses );
+			} else if ( err?.data?.field === 'name' ) setNameError( errorText( e ) );
 			else setError( errorText( e ) );
 			return false;
 		} finally {
@@ -577,6 +593,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	// §21.5: blocked while the agent uses it (409 provider_in_use). Shown before asking, from the list.
 	const removeKey = () => {
 		if ( uses.length ) {
+			setBlockedEntry( false );
 			setBlocked( uses );
 			return;
 		}
@@ -584,23 +601,27 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	};
 	const askRemoveEntry = () => {
 		if ( uses.length ) {
+			setBlockedEntry( true );
 			setBlocked( uses );
 			return;
 		}
 		setConfirming( 'entry' );
 	};
-	/** A Custom entry is deleted whole (name, address and key). */
+	/** A Custom entry is deleted whole (name, address and key); any other provider is reset to empty (§21.5). */
 	const removeEntry = async () => {
 		setBusy( true );
 		setError( '' );
 		try {
-			await del( `/admin/providers/${ id }` );
+			const r = await del< { removed: boolean; provider?: ProviderInfo } >( `/admin/providers/${ id }` );
 			setConfirming( null );
-			onRemoved?.();
+			onRemoved?.( custom ? undefined : r?.provider );
 		} catch ( e ) {
 			const err = e as ApiError & { data?: { used_by?: ProviderUse[] } };
 			setConfirming( null );
-			if ( err?.code === 'provider_in_use' ) setBlocked( err.data?.used_by ?? uses );
+			if ( err?.code === 'provider_in_use' ) {
+				setBlockedEntry( true );
+				setBlocked( err.data?.used_by ?? uses );
+			}
 			else setError( errorText( e ) );
 		} finally {
 			setBusy( false );
@@ -664,7 +685,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 							<LoadModels id={ id } info={ info } dirty={ dirty } onLoaded={ ( models ) => onSaved( { ...info, models }, /* translators: %s: number of models. */ sprintf( _n( '%s model loaded.', '%s models loaded.', models.length, 'sigma' ), models.length.toLocaleString() ) ) } />
 						) }
 						{ savedYet && <TestButton id={ id } dirty={ dirty } onResult={ onTested } model={ native ? '' : pickedModel } needsModel={ ! native && ! azure && !! saved.base_url && ! pickedModel && ! info.connection?.test_model } /> }
-						{ custom && ! isNew && (
+						{ ! isNew && ( custom || info.removable ) && (
 							<button type="button" className="button button--link button--link-danger" onClick={ askRemoveEntry } disabled={ busy }>
 								{ __( 'Remove provider', 'sigma' ) }
 							</button>
@@ -673,7 +694,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 					<div className="provider__status" role="status" aria-live="polite">
 						{ savedNote && ! dirty && <Notice kind="info">{ __( 'Saved. Test the connection to finish.', 'sigma' ) }</Notice> }
 						{ error && <Notice kind="danger">{ error }</Notice> }
-						{ blocked && <InUse label={ label } uses={ blocked } custom={ custom } /> }
+						{ blocked && <InUse label={ label } uses={ blocked } entry={ blockedEntry } /> }
 					</div>
 				</Row>
 			</div>
@@ -681,7 +702,15 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 				( confirming === 'entry' ? (
 					<RemoveDialog
 						title={ /* translators: %s: the provider's name. */ sprintf( __( 'Remove %s?', 'sigma' ), label ) }
-						text={ __( 'Its name, address and key are deleted from this site.', 'sigma' ) }
+						text={
+							custom
+								? __( 'Its name, address and key are deleted from this site.', 'sigma' )
+								: local
+									? __( 'Its saved address, models, last test and any saved key are deleted from this site.', 'sigma' )
+									: native
+									? __( 'Its saved key and last test are deleted from this site. A key in wp-config.php or WordPress Connectors stays where it is.', 'sigma' )
+									: __( 'Its saved address, key, models and last test are deleted from this site. A key in wp-config.php or WordPress Connectors stays where it is.', 'sigma' )
+						}
 						action={ __( 'Remove', 'sigma' ) }
 						busy={ busy }
 						onClose={ () => setConfirming( null ) }
@@ -707,11 +736,11 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 }
 
 /** 409 provider_in_use: the AI agent uses it, with a link to change that first. */
-function InUse( { label, uses, custom }: { label: string; uses: ProviderUse[]; custom?: boolean } ) {
+function InUse( { label, uses, entry }: { label: string; uses: ProviderUse[]; entry?: boolean } ) {
 	return (
 		<Notice kind="warning">
 			<span data-in-use>
-				{ custom
+				{ entry
 					? /* translators: %s: provider name. */ sprintf( __( '%s can\'t be removed while the AI agent uses it. Choose another provider there first:', 'sigma' ), label )
 					: /* translators: %s: provider name. */ sprintf( __( 'The %s key can\'t be removed while the AI agent uses it. Choose another provider there first:', 'sigma' ), label ) }{ ' ' }
 				{ uses.slice( 0, 1 ).map( ( u, i ) => (

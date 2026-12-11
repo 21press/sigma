@@ -313,6 +313,9 @@ export interface ProviderInfo {
 	/** The last test, or null (never, or the key or address changed since). */
 	test?: { ok: boolean; at: string; code: string } | null;
 	connection?: ProviderConnection;
+	/** Something saved here can be removed (a stored key, saved fields, a last test, or a Custom entry). In-use is
+	 *  checked on removal (409 provider_in_use). A key in wp-config.php or Connectors alone isn't removable. */
+	removable?: boolean;
 }
 
 export interface ProviderTest {
