@@ -12,6 +12,7 @@ namespace TwentyOnePress\Sigma\Services;
 use TwentyOnePress\Sigma\Abilities\Abilities;
 use TwentyOnePress\Sigma\Admin\Remy_Icon;
 use TwentyOnePress\Sigma\AI\Answerer;
+use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Conversations\Repository;
 use TwentyOnePress\Sigma\Knowledge\Corpus;
 use TwentyOnePress\Sigma\Knowledge\Knowledge_Base;
@@ -32,8 +33,11 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Settings_Service {
 
-	/** Settings whose change needs a corpus rebuild (instructions are in the counted prefix, §7.7). */
-	private const CORPUS_WATCH = array( 'sources', 'provider', 'anthropic_model', 'anthropic_key_enc', 'instructions' );
+	/**
+	 * Settings whose change needs a corpus rebuild (instructions are in the counted prefix, §7.7). The
+	 * agent's provider, its Anthropic model and key are watched through Providers::corpus_watch() (§21.5).
+	 */
+	private const CORPUS_WATCH = array( 'sources', 'instructions' );
 
 	/**
 	 * What Settings shows: the settings (no keys), usage, and what the screen needs.
@@ -84,7 +88,7 @@ final class Settings_Service {
 	 */
 	public static function save( array $input ) {
 		$before = Settings::all();
-		$watch  = array_intersect_key( $before, array_flip( self::CORPUS_WATCH ) );
+		$watch  = self::corpus_watch( $before );
 		// Switching Turnstile on needs the saved keys to have passed "Test keys", unchanged (§10b).
 		$enabling = filter_var( $input['turnstile_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN ) && ! Settings::get( 'turnstile_enabled' );
 		$rekeying = ( array_key_exists( 'turnstile_site_key', $input ) && (string) Settings::get( 'turnstile_site_key' ) !== (string) $input['turnstile_site_key'] ) || ( isset( $input['turnstile_secret'] ) && '' !== (string) $input['turnstile_secret'] );
@@ -104,7 +108,7 @@ final class Settings_Service {
 		}
 		// What the corpus or its exact token count depends on changed: rebuild and count again, in
 		// WP-Cron right away (§10b: never inside the admin request).
-		if ( array_intersect_key( $updated, array_flip( self::CORPUS_WATCH ) ) !== $watch ) {
+		if ( self::corpus_watch( $updated ) !== $watch ) {
 			Corpus::schedule_now();
 		}
 		if ( array_key_exists( 'team', $input ) ) {
@@ -123,7 +127,22 @@ final class Settings_Service {
 				$changed[] = (string) ( self::schema_secret_name( (string) $key ) ?? $key );
 			}
 		}
+		foreach ( array( 'anthropic_key', 'openai_key' ) as $name ) {
+			if ( isset( $input[ $name ] ) ) {
+				$changed[] = $name; // §21.3: saved in the provider store, not in these settings.
+			}
+		}
 		return array( 'changed' => array_values( array_unique( $changed ) ) );
+	}
+
+	/**
+	 * What the corpus (and its exact token count) depends on, to compare before and after a save.
+	 *
+	 * @param array<string, mixed> $settings Settings.
+	 * @return array<string, mixed>
+	 */
+	public static function corpus_watch( array $settings ): array {
+		return array_intersect_key( $settings, array_flip( self::CORPUS_WATCH ) ) + array( 'agent' => Providers::corpus_watch() );
 	}
 
 	/**

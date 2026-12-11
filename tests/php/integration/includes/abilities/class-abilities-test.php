@@ -265,9 +265,14 @@ final class Abilities_Test extends Integration_Test_Case {
 		$stored = get_option( Settings::OPTION );
 		$this->assertNotSame( $stored_before, $stored );
 		$needles = array_values( self::SECRETS );
-		foreach ( array( 'anthropic_key_enc', 'openai_key_enc', 'smtp_password_enc', 'turnstile_secret_enc' ) as $field ) {
+		foreach ( array( 'smtp_password_enc', 'turnstile_secret_enc' ) as $field ) {
 			$this->assertNotSame( '', $stored[ $field ], "{$field} is seeded" );
 			$needles[] = $stored[ $field ];
+		}
+		foreach ( array( 'anthropic', 'openai' ) as $provider ) { // §21.3: the keys live in the provider store.
+			$enc = \TwentyOnePress\Sigma\AI\Providers::item( $provider )['key_enc'];
+			$this->assertNotSame( '', $enc, "{$provider} key_enc is seeded" );
+			$needles[] = $enc;
 		}
 		$logged = array();
 		add_action(

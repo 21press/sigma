@@ -61,25 +61,11 @@ final class Answerer {
 	) {}
 
 	/**
-	 * The provider chosen in Settings.
+	 * The agent's provider (§21.5: Providers::for_agent()'s driver; the `sigma_provider` filter can
+	 * plug in another one).
 	 */
 	public static function provider_from_settings(): Provider {
-		$id = (string) Settings::get( 'provider' );
-		/**
-		 * Filters the provider (a site can plug in its own).
-		 *
-		 * @param Provider|null $provider Null for the built-in one.
-		 * @param string        $id       Provider id from Settings.
-		 */
-		$custom = \TwentyOnePress\Sigma\Hooks::filter( 'provider', null, $id );
-		if ( $custom instanceof Provider ) {
-			return $custom;
-		}
-		return match ( $id ) {
-			'openai' => new OpenAI_Provider( Settings::api_key( 'openai' ) ),
-			'mock'   => new Mock_Provider(),
-			default  => new Anthropic_Provider( Settings::api_key( 'anthropic' ) ),
-		};
+		return Providers::client( Providers::choice()['provider'] );
 	}
 
 	/**
@@ -103,20 +89,19 @@ final class Answerer {
 	 * Why the AI cannot answer now, or '' when it can. The widget then shows the human path.
 	 */
 	public static function unavailable_reason(): string {
-		$provider = (string) Settings::get( 'provider' );
 		if ( ! Settings::get( 'ai_enabled' ) ) {
 			return 'ai_off';
 		}
-		if ( ! Settings::provider_allowed( $provider ) ) {
-			return 'provider_not_allowed';
+		// §21.5: the agent's provider (Providers::for_agent()). no_provider: none chosen, removed, or an
+		// OpenAI-compatible one without a model.
+		$problem = Providers::agent_problem();
+		if ( in_array( $problem, array( 'provider_not_allowed', 'no_provider' ), true ) ) {
+			return $problem;
 		}
 		if ( ! (array) Settings::get( 'sources' ) && ! Knowledge_Base::has_active() ) {
 			return 'no_sources'; // The knowledge base is always a source (§7.6): only both empty stop the AI.
 		}
-		if ( 'mock' !== $provider && '' === Settings::api_key( $provider ) ) {
-			return 'no_key';
-		}
-		return '';
+		return $problem;
 	}
 
 	/**
@@ -235,7 +220,7 @@ final class Answerer {
 			return self::unavailable( 'corpus_building' );
 		}
 		$provider = $this->provider ?? self::provider_from_settings();
-		$model    = Settings::model( $provider->id() );
+		$model    = null === $this->provider ? Providers::choice()['model'] : Settings::model( $provider->id() );
 		if ( ! $messages || 'user' !== $messages[ count( $messages ) - 1 ]['role'] ) {
 			return new \WP_Error( 'no_question', __( 'There is no question to answer.', 'sigma' ), array( 'status' => 400 ) );
 		}
@@ -271,14 +256,17 @@ final class Answerer {
 			$billed = (array) $result->get_error_data();
 			if ( ! empty( $billed['usage'] ) && 'mock' !== $provider->id() ) {
 				// A billed failure still costs money (§10b): count it.
-				Usage::record( (array) $billed['usage'], Pricing::cost( (string) ( $billed['usage_model'] ?? $job['model'] ), (array) $billed['usage'] ) );
+				Usage::record( (array) $billed['usage'], Pricing::cost( (string) ( $billed['usage_model'] ?? $job['model'] ), (array) $billed['usage'], Providers::is_compat( $provider->id() ) ) );
 				unset( $billed['usage'], $billed['usage_model'] );
 				$result = new \WP_Error( $result->get_error_code(), $result->get_error_message(), $billed );
 			}
 			return $result;
 		}
 
-		$cost = Pricing::cost( $result->model, $result->usage );
+		// §21.5: an OpenAI-compatible model without a known price counts at $0, marked as an estimate.
+		$compat    = Providers::is_compat( $provider->id() );
+		$cost      = Pricing::cost( $result->model, $result->usage, $compat );
+		$estimated = $compat && ! Pricing::known( $result->model );
 		if ( 'mock' !== $provider->id() ) {
 			Usage::record( $result->usage, $cost );
 		}
@@ -324,6 +312,7 @@ final class Answerer {
 				'model'       => $result->model,
 				'usage'       => $result->usage,
 				'cost'        => round( $cost, 6 ),
+				'cost_known'  => ! $estimated,
 				'corpus_hash' => substr( (string) $corpus['hash'], 0, 12 ),
 				'mode'        => (string) $corpus['mode'],
 				'retrieved'   => $job['retrieval'],

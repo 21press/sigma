@@ -387,11 +387,14 @@ final class Hardening_Admin_Test extends Integration_Test_Case {
 	}
 
 	public function test_a_key_that_cannot_be_decrypted_is_unreadable_not_set(): void {
-		$stored                      = get_option( Settings::OPTION );
-		$stored['anthropic_key_enc'] = base64_encode( random_bytes( 24 ) . 'not-a-box-under-these-keys' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
-		$stored['anthropic_key_last4'] = 'AbCd';
-		update_option( Settings::OPTION, $stored );
-		Settings::flush();
+		\TwentyOnePress\Sigma\AI\Providers::write(
+			array(
+				'anthropic' => array(
+					'key_enc'   => base64_encode( random_bytes( 24 ) . 'not-a-box-under-these-keys' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+					'key_last4' => 'AbCd',
+				),
+			)
+		);
 		$status = Settings::key_status( 'anthropic' );
 		$this->assertFalse( $status['set'] );
 		$this->assertSame( 'unreadable', $status['source'] );

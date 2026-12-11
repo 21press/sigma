@@ -34,7 +34,11 @@ abstract class Integration_Test_Case extends \WP_UnitTestCase {
 		self::clear_counters(); // Counters are rows since 0.1.7; start every test from zero.
 		delete_option( Settings::OPTION );
 		delete_option( 'delta_assistant_corpus' );
+		foreach ( array( \TwentyOnePress\Sigma\AI\Providers::OPTION, \TwentyOnePress\Sigma\AI\Providers::TESTS_OPTION, \TwentyOnePress\Sigma\AI\Providers::LOCK, \TwentyOnePress\Sigma\AI\Providers::LIVE_OPTION ) as $option ) {
+			delete_option( $option ); // §21: every test starts without a provider store.
+		}
 		Settings::flush();
+		\TwentyOnePress\Sigma\AI\Providers::flush();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->settings(
 			array(
