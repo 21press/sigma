@@ -9,7 +9,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { createInterpolateElement } from '@wordpress/element';
 import { errorText, get, post } from './api';
 import type { SettingsResponse } from './types';
-import { AppNotices, Group, Icon, LoadError, MakerCard, Notice, Row, Sections, Shell, SkeletonRows, Toggle } from './ui';
+import { AppNotices, Group, Icon, withCode, LoadError, MakerCard, Notice, Row, Sections, Shell, SkeletonRows, Toggle } from './ui';
 
 export interface AbilityInfo {
 	name: string;
@@ -33,6 +33,12 @@ export interface AbilitiesResponse {
 // rest_url( '21press-delta/mcp' ) from rest_url( 'sigma/v1/' ); works for /wp-json/ and ?rest_route=/ roots.
 const deltaGateway = () => ( window.SigmaAdmin?.restRoot ?? '/wp-json/sigma/v1/' ).replace( /sigma\/v1\/?$/, '' ).replace( /\/?$/, '/' ) + '21press-delta/mcp';
 const profileUrl = () => window.SigmaAdmin.adminUrl.replace( /admin\.php$/, 'profile.php' ) + '#application-passwords-section';
+
+/** "Sigma: knowledge base" → "Knowledge base" (sentence case, without the plugin prefix). */
+function categoryTitle( label: string ): string {
+	const t = label.replace( /^Sigma:\s*/, '' );
+	return t.charAt( 0 ).toLocaleUpperCase() + t.slice( 1 );
+}
 
 export function McpScreen() {
 	const [ data, setData ] = useState< AbilitiesResponse | null >( null );
@@ -171,32 +177,47 @@ function McpBody( { data, setData }: { data: AbilitiesResponse; setData: ( d: Ab
 			<div className={ `stack${ on ? '' : ' mcp__list--off' }` } data-abilities={ on ? 'on' : 'off' }>
 				<div className="mcp__list-head">
 					<h3 className="card__section-title">{ __( 'Abilities', 'sigma' ) }</h3>
-					<span className="badge">{ /* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', data.count, 'sigma' ), data.count.toLocaleString() ) }</span>
+					<span className="badge badge--count">{ /* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', data.count, 'sigma' ), data.count.toLocaleString() ) }</span>
 				</div>
 				{ ! on && <Notice kind="warning">{ __( 'Agents can’t use these while agent access is off.', 'sigma' ) }</Notice> }
-				{ data.categories.map( ( c ) => (
-					<section key={ c.slug } className="mcp__category" aria-labelledby={ `da-cat-${ c.slug }` } data-category={ c.slug }>
-						<h4 className="mcp__category-title" id={ `da-cat-${ c.slug }` }>
-							{ c.label.replace( /^Sigma:\s*/, '' ) }
-						</h4>
-						<p className="setting__note">{ c.description }</p>
-						<ul className="mcp__abilities">
-							{ c.abilities.map( ( a ) => (
-								<li key={ a.name } className="mcp__ability" data-ability={ a.name }>
-									<div className="mcp__ability-head">
-										<span className="mcp__ability-label">{ a.label }</span>
-										<code className="mcp__ability-name">{ a.name }</code>
-										<span className="mcp__badges">
-											{ a.readonly ? <span className="badge">{ __( 'Read-only', 'sigma' ) }</span> : a.destructive ? <span className="badge badge--danger">{ __( 'Deletes', 'sigma' ) }</span> : <span className="badge badge--accent">{ __( 'Changes data', 'sigma' ) }</span> }
-											{ a.destructive && delta && <span className="badge">{ __( 'Needs approval in Delta', 'sigma' ) }</span> }
-										</span>
-									</div>
-									<p className="mcp__ability-desc">{ a.description }</p>
-								</li>
-							) ) }
-						</ul>
-					</section>
-				) ) }
+				{ data.categories.map( ( c ) => {
+					const writes = c.abilities.filter( ( a ) => ! a.readonly && ! a.destructive ).length;
+					const deletes = c.abilities.filter( ( a ) => a.destructive ).length;
+					const summary = [
+						/* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', c.abilities.length, 'sigma' ), c.abilities.length.toLocaleString() ),
+						writes ? /* translators: %s: number of abilities that change data. */ sprintf( _n( '%s changes data', '%s change data', writes, 'sigma' ), writes.toLocaleString() ) : '',
+						deletes ? /* translators: %s: number of abilities that delete. */ sprintf( _n( '%s deletes', '%s delete', deletes, 'sigma' ), deletes.toLocaleString() ) : '',
+					].filter( Boolean );
+					return (
+						<details key={ c.slug } className="panel mcp__category" data-category={ c.slug }>
+							<summary className="panel__header mcp__category-head">
+								<span className="mcp__category-title">{ categoryTitle( c.label ) }</span>
+								<span className="mcp__category-sum">{ summary.join( ' · ' ) }</span>
+								<svg className="panel__chevron icon icon--sm" aria-hidden="true">
+									<use href="#da-i-chevron-down" />
+								</svg>
+							</summary>
+							<div className="panel__body stack stack--tight">
+								<p className="setting__note">{ withCode( c.description ) }</p>
+								<ul className="mcp__abilities">
+									{ c.abilities.map( ( a ) => (
+										<li key={ a.name } className="mcp__ability" data-ability={ a.name }>
+											<div className="mcp__ability-head">
+												<span className="mcp__ability-label">{ a.label }</span>
+												<code className="mcp__ability-name">{ a.name }</code>
+												<span className="mcp__badges">
+													{ a.readonly ? <span className="badge">{ __( 'Read-only', 'sigma' ) }</span> : a.destructive ? <span className="badge badge--danger">{ __( 'Deletes', 'sigma' ) }</span> : <span className="badge badge--accent">{ __( 'Changes data', 'sigma' ) }</span> }
+													{ a.destructive && delta && <span className="badge">{ __( 'Needs approval in Delta', 'sigma' ) }</span> }
+												</span>
+											</div>
+											<p className="mcp__ability-desc">{ withCode( a.description ) }</p>
+										</li>
+									) ) }
+								</ul>
+							</div>
+						</details>
+					);
+				} ) }
 			</div>
 		</Sections>
 	);

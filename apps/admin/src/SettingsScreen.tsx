@@ -19,7 +19,7 @@ const AI_STATUS: Record< string, string > = {
 	ai_off: __( 'AI answers are switched off.', 'sigma' ),
 	provider_not_allowed: __( 'The chosen provider is not available on this site.', 'sigma' ),
 	no_sources: __( 'Add an active knowledge base entry (Sigma → Knowledge) or choose a post type (AI agent → Knowledge).', 'sigma' ),
-	no_key: __( 'The AI provider has no API key (Sigma → API Providers).', 'sigma' ),
+	no_key: __( 'The AI provider has no API key (Settings → API Providers).', 'sigma' ),
 	no_provider: __( 'Choose a provider in API Providers (AI agent → Connection).', 'sigma' ),
 };
 

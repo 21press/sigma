@@ -18,7 +18,7 @@ test( 'the page: on by default, 40 abilities by category, how to connect @mobile
 	await expect( toggle( page ) ).toBeEnabled();
 	await expect( page.locator( '.mcp__list-head .badge' ) ).toHaveText( '40 abilities' );
 	await expect( page.locator( '[data-ability]' ) ).toHaveCount( 40 );
-	await expect( page.locator( '.mcp__category-title' ) ).toHaveText( [ 'overview', 'settings', 'AI agent', 'knowledge base', 'conversations', 'mail', 'team', 'security and usage' ] );
+	await expect( page.locator( '.mcp__category-title' ) ).toHaveText( [ 'Overview', 'Settings', 'AI agent', 'Knowledge base', 'Conversations', 'Mail', 'Team', 'Security and usage' ] );
 	// No save button and no save bar: it saves on its own.
 	await expect( page.getByRole( 'button', { name: /Save/ } ) ).toHaveCount( 0 );
 	await expect( page.locator( '.save-bar' ) ).toHaveCount( 0 );
@@ -29,6 +29,30 @@ test( 'the page: on by default, 40 abilities by category, how to connect @mobile
 	// Loaded from the page's preload: no request.
 	const gets = await page.evaluate( () => ( window as any ).__kbCalls.filter( ( c: any ) => c.method === 'GET' ).length );
 	expect( gets ).toBe( 0 );
+} );
+
+test( 'each category is a closed disclosure with its counts; texts show `code`, never raw backticks (DSGN on #17) @mobile', async ( { page } ) => {
+	await page.goto( '/wp-admin/admin.php?page=sigma-mcp' );
+	const settings = page.locator( 'details[data-category="sigma-settings"]' );
+	await expect( page.locator( 'details.mcp__category[open]' ) ).toHaveCount( 0 );
+	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 changes data · 2 delete' );
+	await expect( page.locator( 'details[data-category="sigma-overview"] .mcp__category-sum' ) ).toHaveText( '1 ability' );
+	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeHidden();
+	await settings.locator( 'summary' ).click();
+	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeVisible();
+	await expect( settings.locator( '[data-ability="sigma/update-settings"] .mcp__ability-desc code' ).first() ).toHaveText( 'settings' );
+	expect( await page.locator( '.mcp__ability-desc, .mcp__category .setting__note' ).evaluateAll( ( els ) => els.filter( ( e ) => e.textContent!.includes( '`' ) ).length ) ).toBe( 0 );
+	// The count is a count, not a status: no dot.
+	expect( await page.locator( '.mcp__list-head .badge' ).evaluate( ( el ) => getComputedStyle( el, '::before' ).display ) ).toBe( 'none' );
+	// Desktop: closed, the whole page fits in about one screen.
+	if ( ( page.viewportSize()?.width ?? 0 ) >= 1000 ) expect( await page.evaluate( () => document.documentElement.scrollHeight ) ).toBeLessThan( 2000 );
+} );
+
+test( 'access off: the list is not faded (it stays readable), the notice says why', async ( { page } ) => {
+	await page.goto( '/wp-admin/admin.php?page=sigma-mcp&abilities=off' );
+	await expect( page.locator( '[data-abilities="off"]' ) ).toBeVisible();
+	const faded = await page.locator( '.mcp__category, .mcp__category *' ).evaluateAll( ( els ) => els.filter( ( e ) => Number( getComputedStyle( e ).opacity ) < 1 ).length );
+	expect( faded ).toBe( 0 );
 } );
 
 test( 'the badges follow each ability\'s annotations', async ( { page } ) => {

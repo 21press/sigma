@@ -372,7 +372,7 @@ function ProviderStep( { data, setData }: { data: SettingsResponse; setData: ( d
 					</Notice>
 				) }
 			</div>
-			<p className="field__hint">{ __( 'Nothing is sent to a provider until you test a key. You can add more providers later in Sigma → API Providers.', 'sigma' ) }</p>
+			<p className="field__hint">{ __( 'Nothing is sent to a provider until you test a key. You can add more providers later in Settings → API Providers.', 'sigma' ) }</p>
 		</>
 	);
 }

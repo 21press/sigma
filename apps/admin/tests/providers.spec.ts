@@ -23,12 +23,11 @@ test.describe( 'an upgraded 0.2.5 site (§21.4: nothing breaks, no admin action)
 		await expect( r.locator( '.prow__chip' ) ).toHaveText( 'AI agent' );
 		// Only set-up providers are rows; the rest are in the Add list.
 		await expect( page.locator( '.prow' ) ).toHaveCount( 1 );
-		// Opening it: the key is never shown, only its last 4; "Used by" links to the agent's Connection card.
+		// Opening it: the key is never shown, only its last 4 (one mask format, DSGN on #17); "Used by" is in the header only.
 		await r.locator( '.prow__btn' ).click();
-		await expect( page.locator( '#da-key-anthropic' ) ).toHaveAttribute( 'placeholder', 'Saved (…abcd). Type to replace.' );
+		await expect( page.locator( '#da-key-anthropic' ) ).toHaveAttribute( 'placeholder', 'Saved (••••abcd). Type to replace.' );
 		await expect( page.locator( '#da-key-anthropic' ) ).toHaveValue( '' );
-		await expect( r.locator( '.used-by a' ) ).toHaveAttribute( 'href', '#agent' );
-		await expect( r.locator( '.used-by' ) ).toContainText( 'claude-sonnet-5-5' );
+		await expect( r.getByText( 'Used by:' ) ).toHaveCount( 1 );
 		// Nothing calls the provider by itself.
 		expect( await calls( page, /\/test$|models\/refresh/ ) ).toEqual( [] );
 	} );
@@ -64,6 +63,18 @@ test.describe( 'an upgraded 0.2.5 site (§21.4: nothing breaks, no admin action)
 		await n.getByRole( 'button', { name: 'Dismiss this notice' } ).click();
 		await expect( n ).toHaveCount( 0 );
 		expect( ( await calls( page, /notices/ ) ).map( ( c ) => c.call ) ).toEqual( [ 'POST /sigma/v1/admin/notices/providers-moved/dismiss' ] );
+	} );
+
+	test( 'on the API Providers tab itself the notice has no "Open API Providers" button (DSGN on #17)', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=sigma&providers=upgraded&notices=moved#agent' );
+		const n = page.locator( '[data-notice="providers-moved"]' );
+		await expect( n.getByRole( 'link', { name: 'Open API Providers' } ) ).toBeVisible();
+		await n.getByRole( 'link', { name: 'Open API Providers' } ).click();
+		await expect( page.locator( '.prow' ) ).toHaveCount( 1 );
+		await expect( n ).toContainText( 'Your AI provider moved' );
+		await expect( n.getByRole( 'link', { name: 'Open API Providers' } ) ).toHaveCount( 0 );
+		await page.locator( '.tabs__tab', { hasText: 'AI agent' } ).click();
+		await expect( n.getByRole( 'link', { name: 'Open API Providers' } ) ).toBeVisible();
 	} );
 } );
 
@@ -227,6 +238,15 @@ test( 'a compatible provider: Load models, pick one to test with; a changed addr
 	await page.locator( '#da-base-url-custom-1' ).fill( 'https://other.example.org/v1' );
 	await expect( c ).toContainText( 'Saving the new base URL removes the saved key' );
 	await expect( c.getByRole( 'button', { name: 'Test connection' } ) ).toBeDisabled();
+	// #16 compares the origin: a port-only change clears the key too; a new path on the same origin doesn't.
+	await page.locator( '#da-base-url-custom-1' ).fill( 'https://llm.example.com:8443/v1' );
+	await expect( c ).toContainText( 'Saving the new base URL removes the saved key' );
+	await page.locator( '#da-base-url-custom-1' ).fill( 'https://llm.example.com:443/v2' );
+	await expect( c ).not.toContainText( 'Saving the new base URL removes the saved key' );
+	// Saved with a new port: the key is gone, as the server does it.
+	await page.locator( '#da-base-url-custom-1' ).fill( 'https://llm.example.com:8443/v1' );
+	await c.getByRole( 'button', { name: 'Save', exact: true } ).click();
+	await expect( c.locator( '[data-status]' ) ).not.toContainText( '9q8w' );
 } );
 
 test( 'a refused key: "Test failed", the reason, and the row stays open', async ( { page } ) => {

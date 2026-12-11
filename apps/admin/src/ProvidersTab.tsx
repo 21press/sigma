@@ -68,6 +68,21 @@ const hostOf = ( url = '' ) => {
 	}
 };
 
+/**
+ * A base URL's origin as the server compares it (Providers::url_origin, #16): scheme, host and port, with the default
+ * port filled in. Any change of it clears a saved key ('' when the URL has no host).
+ */
+const originOf = ( url = '' ) => {
+	try {
+		const u = new URL( url.trim() );
+		if ( ! u.hostname ) return '';
+		const port = u.port || ( u.protocol === 'http:' ? '80' : '443' );
+		return `${ u.protocol }//${ u.hostname.toLowerCase() }:${ port }`;
+	} catch {
+		return '';
+	}
+};
+
 /** Set up = the agent could pick it, or its key needs pasting again. A Custom entry stays until it's deleted; Azure
  *  counts once it has its address (it isn't complete without a deployment). */
 const isSetUp = ( p: ProviderInfo ) =>
@@ -317,7 +332,7 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 												{ p.test?.ok && (
 													<>
 														<span>{ /* translators: %s: how long ago, e.g. "5 mins ago". */ sprintf( __( 'Tested %s', 'sigma' ), ago( p.test.at ) ) }</span>
-														<span aria-hidden="true">·</span>
+														<span className="prow__sep" aria-hidden="true">·</span>
 													</>
 												) }
 												{ users.length ? (
@@ -502,6 +517,9 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 	const needsKey = info.needs_key ?? ! ( local || custom );
 	const uses = info.used_by ?? [];
 	const azure = id === 'azure';
+	// #16: the server clears a saved key when the address moves to another origin (scheme, host or port), for every
+	// OpenAI-compatible provider whose address can be edited.
+	const originChange = ! native && ( info.connection?.base_url_editable ?? true ) && originOf( conn.base_url ) !== originOf( saved.base_url );
 	// "Add a key, test it" works before the agent picks a model: Test sends a model from the loaded list (first by
 	// default, else the one last tested); the server saves it as the provider's test model. Azure tests its deployment.
 	const testable = ! native && ! azure ? info.models ?? [] : [];
@@ -606,14 +624,10 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 				{ local ? (
 					<Row label={ __( 'API key', 'sigma' ) }>
 						<KeyHint id={ id } />
+						{ originChange && status.source === 'settings' && status.set && <KeyClearNotice /> }
 					</Row>
 				) : (
-					<KeyRow id={ id } status={ status } value={ key } onChange={ setKey } needsKey={ needsKey } hostChange={ ( custom || azure ) && hostOf( conn.base_url ) !== hostOf( saved.base_url ) } onRemove={ removeKey } busy={ busy } />
-				) }
-				{ uses.length > 0 && (
-					<Row label={ __( 'Used by', 'sigma' ) }>
-						<UsedBy uses={ uses } />
-					</Row>
+					<KeyRow id={ id } status={ status } value={ key } onChange={ setKey } needsKey={ needsKey } hostChange={ originChange } onRemove={ removeKey } busy={ busy } />
 				) }
 				{ testable.length > 0 && (
 					<Row label={ __( 'Model to test with', 'sigma' ) } htmlFor={ `da-test-model-${ id }` } hint={ __( 'Only for Test connection. The AI agent picks its own model.', 'sigma' ) }>
@@ -689,21 +703,6 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 					/>
 				) ) }
 		</div>
-	);
-}
-
-/** "Used by": the AI agent, linked to where it picks its provider; greyed while AI answers are off. */
-function UsedBy( { uses }: { uses: ProviderUse[] } ) {
-	return (
-		<ul className="used-by">
-			{ uses.map( ( u, i ) => (
-				<li key={ i } className={ u.on ? 'used-by__item' : 'used-by__item used-by__item--off' }>
-					<a href="#agent">{ featureName( u ) }</a>
-					{ u.model && <span className="used-by__meta">{ ` · ${ u.model }` }</span> }
-					{ ! u.on && <span className="badge">{ __( 'AI answers off', 'sigma' ) }</span> }
-				</li>
-			) ) }
-		</ul>
 	);
 }
 
@@ -824,6 +823,11 @@ function ConnectionRows( { id, info, conn, setConn, nameError, setNameError }: {
 }
 
 /** The key, by where it comes from (§21.3 key order: wp-config.php, saved here, Connectors, the sigma_api_key filter). */
+/** A new address (another scheme, host or port) clears the saved key on save (#16). */
+function KeyClearNotice() {
+	return <Notice kind="warning">{ __( 'Saving the new base URL removes the saved key, so it is never sent to a different service. Paste the key for the new address.', 'sigma' ) }</Notice>;
+}
+
 function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, busy }: { id: string; status: ProviderKey; value: string; onChange: ( v: string ) => void; needsKey: boolean; hostChange: boolean; onRemove: () => void; busy: boolean } ) {
 	const field = `da-key-${ id }`;
 	const pins = id === 'azure';
@@ -867,7 +871,7 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 					type="password"
 					autoComplete="off"
 					spellCheck={ false }
-					placeholder={ status.source === 'settings' && status.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (…%s). Type to replace.', 'sigma' ), status.last4 ) : status.source === 'connectors' || status.source === 'filter' ? __( 'Paste a key to use instead', 'sigma' ) : __( 'Paste the key', 'sigma' ) }
+					placeholder={ status.source === 'settings' && status.set ? /* translators: %s: the key's last 4 characters. */ sprintf( __( 'Saved (••••%s). Type to replace.', 'sigma' ), status.last4 ) : status.source === 'connectors' || status.source === 'filter' ? __( 'Paste a key to use instead', 'sigma' ) : __( 'Paste the key', 'sigma' ) }
 					value={ value }
 					onChange={ ( e ) => onChange( e.target.value ) }
 				/>
@@ -877,9 +881,7 @@ function KeyRow( { id, status, value, onChange, needsKey, hostChange, onRemove, 
 					</button>
 				) }
 			</div>
-			{ hostChange && status.source === 'settings' && status.set && ! value && (
-				<Notice kind="warning">{ __( 'Saving the new base URL removes the saved key, so it is never sent to a different service. Paste the key for the new address.', 'sigma' ) }</Notice>
-			) }
+			{ hostChange && status.source === 'settings' && status.set && ! value && <KeyClearNotice /> }
 			<KeyHint id={ id } />
 			{ HAS_CONSTANT.includes( id ) && (
 				<p className="setting__note">

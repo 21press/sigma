@@ -403,10 +403,6 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin :is(.provider__result, .provider__status):empty { display: none; }
 .sigma-admin.sigma-admin .provider__status { display: flex; flex-direction: column; gap: var(--space-sm); }
 .sigma-admin.sigma-admin .button--link-danger { color: var(--color-danger); }
-.sigma-admin.sigma-admin .used-by { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.sigma-admin.sigma-admin .used-by__item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
-.sigma-admin.sigma-admin :is(.used-by__meta, .used-by__item--off) { color: var(--color-text-secondary); }
-.sigma-admin.sigma-admin .used-by__meta { font-family: var(--font-mono); font-size: var(--text-sm); }
 
 /* AI agent → Connection: the empty state and "Manage providers". */
 .sigma-admin.sigma-admin .provider-empty { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -432,10 +428,8 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
  * file has 25 % clear space, so 44 px); OpenRouter and LM Studio keep their colours on a white tile, also in dark. */
 .sigma-admin.sigma-admin .pmark { flex: none; width: 28px; height: 28px; color: var(--color-text-primary); background: currentColor; -webkit-mask: var(--pmark) center / 22px no-repeat; mask: var(--pmark) center / 22px no-repeat; }
 .sigma-admin.sigma-admin .pmark--openai { -webkit-mask-size: 44px; mask-size: 44px; }
-.sigma-admin.sigma-admin :is(.pmark--openrouter, .pmark--lmstudio) { -webkit-mask: none; mask: none; border-radius: var(--radius-8); background: #fff var(--pmark) center / 20px no-repeat; box-shadow: inset 0 0 0 1px var(--color-border-default); }
 .sigma-admin.sigma-admin .select__option > .pmark { width: 22px; height: 22px; -webkit-mask-size: 18px; mask-size: 18px; }
 .sigma-admin.sigma-admin .select__option > .pmark--openai { -webkit-mask-size: 36px; mask-size: 36px; }
-.sigma-admin.sigma-admin .select__option > :is(.pmark--openrouter, .pmark--lmstudio) { background-size: 16px; }
 @media (forced-colors: active) { .sigma-admin.sigma-admin .pmark { forced-color-adjust: none; background-color: CanvasText; } }
 
 /* The Select (Select.tsx): closed, it's .field__select's twin (height, border, radius, focus, error, disabled). */
@@ -517,8 +511,12 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .mcp__detected { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-sm); font-size: var(--text-lg); }
 .sigma-admin.sigma-admin .mcp__url { overflow-wrap: anywhere; }
 .sigma-admin.sigma-admin .mcp__list-head { display: flex; align-items: center; gap: var(--space-sm); }
-.sigma-admin.sigma-admin .mcp__category { display: flex; flex-direction: column; gap: var(--space-xs); }
-.sigma-admin.sigma-admin .mcp__category-title { margin: var(--space-sm) 0 0; font-size: var(--text-lg); font-weight: 600; color: var(--color-text-heading); }
+.sigma-admin.sigma-admin .mcp__category + .mcp__category { margin-top: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category-head > .panel__chevron { margin-inline-start: auto; align-self: center; }
+.sigma-admin.sigma-admin .mcp__category-sum { font-weight: 400; font-size: var(--text-md); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .mcp__ability-desc code { font-size: 0.92em; }
+.sigma-admin.sigma-admin .mcp__category-title { font-size: var(--text-lg); font-weight: 600; color: var(--color-text-heading); }
 .sigma-admin.sigma-admin .mcp__abilities { margin: var(--space-xs) 0 0; padding: 0; list-style: none; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
 .sigma-admin.sigma-admin .mcp__ability { margin: 0; padding: var(--space-sm) var(--space-md); }
 .sigma-admin.sigma-admin .mcp__ability + .mcp__ability { border-top: 1px solid var(--color-border-default); }
@@ -527,8 +525,12 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .mcp__ability-name { font-size: var(--text-sm); color: var(--color-text-secondary); background: none; padding: 0; }
 .sigma-admin.sigma-admin .mcp__badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
 .sigma-admin.sigma-admin .mcp__ability-desc { margin: 4px 0 0; font-size: var(--text-md); color: var(--color-text-secondary); }
-.sigma-admin.sigma-admin .mcp__list--off :is(.mcp__category, .mcp__list-head .badge) { opacity: 0.55; }
 @media (max-width: 600px) { .sigma-admin.sigma-admin .mcp__badges { margin-inline-start: 0; flex-basis: 100%; } }
 
 /* The tab's title and intro: the stack's gap spaces them, not the title's own margin. */
 .sigma-admin.sigma-admin .providers > .stack--tight > .card__section-title { margin: 0; }
+
+/* DSGN #17: a count isn't a status, so no dot. */
+.sigma-admin.sigma-admin .badge--count::before { display: none; }
+/* DSGN #17: the row meta's separator never dangles at the end of a wrapped line on a phone. */
+@media (max-width: 480px) { .sigma-admin.sigma-admin .prow__sep { display: none; } .sigma-admin.sigma-admin .prow__meta { column-gap: var(--space-md); } }

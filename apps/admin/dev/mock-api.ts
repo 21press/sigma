@@ -162,9 +162,11 @@ const describe = ( p: PItem ) => ( {
 const inUse = ( id: string ) => {
 	if ( settingsState.settings.agent_provider === id ) throw { code: 'provider_in_use', message: 'The AI agent uses this provider. Choose another provider there first.', data: { status: 409, used_by: describe( pfind( id )! ).used_by } };
 };
+// Providers::url_origin (#16): scheme, host and port, with the default port filled in.
 const hostOfUrl = ( u: unknown ) => {
 	try {
-		return new URL( String( u ) ).hostname;
+		const url = new URL( String( u ) );
+		return `${ url.protocol }//${ url.hostname }:${ url.port || ( url.protocol === 'http:' ? '80' : '443' ) }`;
 	} catch {
 		return '';
 	}
