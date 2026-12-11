@@ -963,6 +963,14 @@ const TEST_CODES: Record< string, string > = {
 	not_configured: __( 'Fill in the Azure deployment and API version first.', 'sigma' ),
 };
 
+/** A refused key says so once; any other refusal is the provider's message with its code, e.g. "Rate limited (status_429)". */
+function failureText( r: ProviderTest ): string {
+	if ( TEST_CODES[ r.code ] ) return TEST_CODES[ r.code ];
+	if ( r.code === 'status_401' || r.code === 'status_403' ) return __( 'The provider refused the key. Check it, or paste a new one.', 'sigma' );
+	if ( r.code === 'bad_model' || ! r.code ) return r.message;
+	return /* translators: 1: the provider's message, 2: an error code, e.g. status_429. */ sprintf( __( '%1$s (%2$s)', 'sigma' ), r.message, r.code );
+}
+
 /**
  * One tiny request (≤ 16 tokens) with the saved key. A service sends the model picked to test with (the agent doesn't
  * have to use the provider yet); the built-ins test their default model. Unsaved changes must be saved first.
@@ -983,7 +991,7 @@ function TestButton( { id, label, dirty, model, needsModel, onStart, onOutcome, 
 							kind: 'success',
 							text: /* translators: 1: provider name, 2: seconds, e.g. 0.8. */ sprintf( __( '%1$s is connected. It answered in %2$s s.', 'sigma' ), label, ( r.latency_ms / 1000 ).toLocaleString( undefined, { maximumFractionDigits: 1 } ) ),
 					  }
-					: { kind: 'danger', text: TEST_CODES[ r.code ] ?? ( r.code === 'bad_model' ? r.message : /* translators: 1: error code, 2: message. */ sprintf( __( 'The provider refused: %1$s %2$s', 'sigma' ), r.code, r.message ) ) }
+					: { kind: r.code === 'needs_model' ? 'info' : 'danger', text: failureText( r ) }
 			);
 			// Only a request that was made counts (no key, no address: nothing recorded, as on the server).
 			if ( r.ok || ! ( TEST_CODES[ r.code ] || r.code === 'bad_model' ) ) onResult( r );

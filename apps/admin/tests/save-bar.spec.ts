@@ -172,10 +172,17 @@ test( 'more room in the bar (owner, 0.3.0): 20 px above and below on desktop, 16
 
 test( 'Save changes: the bar itself says "Changes saved." with a check for about 3 s, then hides; no floating notice @mobile', async ( { page } ) => {
 	await dirtyShort( page );
+	const before = await box( page, '.save-bar' );
+	await expect( bar( page ).getByRole( 'status' ) ).toBeEmpty(); // the live region is there before the save (WPD)
 	await page.getByRole( 'button', { name: 'Save changes' } ).click();
 	await expect( bar( page ) ).toHaveAttribute( 'data-state', 'saved' );
-	await expect( bar( page ).locator( '.save-bar__message--saved' ) ).toHaveText( 'Changes saved.' );
-	await expect( bar( page ).locator( '.save-bar__message--saved svg' ) ).toBeVisible();
+	await expect( bar( page ).locator( '.save-bar__saved' ) ).toHaveText( 'Changes saved.' );
+	// The same height as the bar with its buttons (DSGN, 0.3.0), and the message centred in it.
+	const after = await box( page, '.save-bar' );
+	expect( Math.abs( after.height - before.height ) ).toBeLessThanOrEqual( 0.5 );
+	const m = ( await bar( page ).locator( '.save-bar__saved .icon' ).boundingBox() )!;
+	expect( Math.abs( m.y + m.height / 2 - ( after.y + after.height / 2 ) ) ).toBeLessThanOrEqual( 1 );
+	await expect( bar( page ).locator( '.save-bar__saved svg' ) ).toBeVisible();
 	await expect( bar( page ).getByRole( 'button' ) ).toHaveCount( 0 );
 	await expect( page.locator( '.toast' ) ).toHaveCount( 0 );
 	await page.waitForTimeout( 2500 );

@@ -476,8 +476,7 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 /* One provider: name and status, its key and connection, "Used by", the actions. */
 .sigma-admin.sigma-admin .provider__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sigma-admin.sigma-admin .provider__actions { flex-wrap: wrap; row-gap: var(--space-sm); }
-.sigma-admin.sigma-admin .provider__result { flex-basis: 100%; }
-.sigma-admin.sigma-admin :is(.provider__result, .provider__status):empty { display: none; }
+.sigma-admin.sigma-admin .provider__status:empty { display: none; }
 .sigma-admin.sigma-admin .provider__status { display: flex; flex-direction: column; gap: var(--space-sm); }
 .sigma-admin.sigma-admin .button--link-danger { color: var(--color-danger); }
 
@@ -621,8 +620,14 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .result__slot:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sigma-admin.sigma-admin .providers__result:has(.notice) { padding: 0 var(--space-lg) var(--space-md); }
 /* "Save changes" done: the bar says so with a check for about 3 s, then hides. */
-.sigma-admin.sigma-admin .save-bar__message--saved { color: var(--color-text-primary); font-weight: 600; }
-.sigma-admin.sigma-admin .save-bar__message--saved .icon { color: var(--color-success); }
+.sigma-admin.sigma-admin .save-bar__saved { color: var(--color-text-primary); font-weight: 600; }
+/* "Changes saved." sits over the hidden usual content (same height as the bar with buttons), centred in it. */
+.sigma-admin.sigma-admin .save-bar__content { display: contents; }
+.sigma-admin.sigma-admin .save-bar__content--hidden > * { visibility: hidden; }
+/* The status region is there (empty) while the bar has buttons, so "Changes saved." is announced when it fills. */
+.sigma-admin.sigma-admin .save-bar[data-state="dirty"] .save-bar__saved { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sigma-admin.sigma-admin .save-bar[data-state="saved"] .save-bar__saved { position: absolute; inset: 0; display: flex; align-items: center; gap: var(--space-sm); padding: inherit; }
+.sigma-admin.sigma-admin .save-bar__saved .icon { color: var(--color-success); }
 /* A heading with a count or chip beside it (owner, 0.3.0): one row, centred; the heading's own bottom margin would
    sit inside the row and lift its text above the chip's centre. */
 .sigma-admin.sigma-admin :is(.mcp__list-head, .provider__head) { align-items: center; }

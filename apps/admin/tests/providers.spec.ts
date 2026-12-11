@@ -258,6 +258,25 @@ test( 'a compatible provider: Load models, pick one to test with; a changed addr
 	await expect( c.locator( '[data-status]' ) ).not.toContainText( '9q8w' );
 } );
 
+test( 'other refusals read "message (code)"; a missing test model is info, not an error', async ( { page } ) => {
+	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
+	await page.getByRole( 'button', { name: 'Add provider' } ).click();
+	await choose( page, '#da-add-provider', /^Google/ );
+	await page.locator( '#da-key-google' ).fill( 'busy-0000' );
+	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+	const g = row( page, 'google' );
+	await g.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( result( g ) ).toHaveText( 'The provider is rate limiting this key, or its quota is used up. (status_429)' );
+	await expect( g.locator( '.notice--danger[data-result]' ) ).toBeVisible();
+	// A Custom entry with no model picked: the hint is info.
+	await page.goto( '/?screen=settings&providers=many#api-providers' );
+	const c = row( page, 'custom-1' );
+	await c.locator( '.prow__btn' ).click();
+	await c.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( c.locator( '[data-result="info"]' ) ).toHaveText( 'Load models, then pick one to test with.' ); // the info tone: the kit's plain .notice
+	await expect( c.locator( '.notice--danger[data-result]' ) ).toHaveCount( 0 );
+} );
+
 test( 'a refused key: "Test failed", the reason, and the row stays open', async ( { page } ) => {
 	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
 	await page.getByRole( 'button', { name: 'Add provider' } ).click();
@@ -266,7 +285,7 @@ test( 'a refused key: "Test failed", the reason, and the row stays open', async 
 	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 	const g = row( page, 'google' );
 	await g.getByRole( 'button', { name: 'Test connection' } ).click();
-	await expect( result( g ) ).toContainText( 'The provider refused: status_401' );
+	await expect( result( g ) ).toHaveText( 'The provider refused the key. Check it, or paste a new one.' ); // said once, no code
 	await expect( g.locator( '.notice--danger[data-result]' ) ).toBeVisible(); // the same spot as a success
 	await expect( g.locator( '[data-status]' ) ).toHaveText( 'Test failed' );
 	await expect( g.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'true' );

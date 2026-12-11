@@ -231,27 +231,30 @@ export function SettingsScreen() {
 			) }
 			{ ! ownSave && ( dirty || saved ) && (
 				<div className="save-bar" ref={ measureSaveBar } data-state={ dirty ? 'dirty' : 'saved' }>
-					{ ! dirty ? (
-						<span className="save-bar__message save-bar__message--saved" role="status">
-							<Icon name="check" />
-							{ __( 'Changes saved.', 'sigma' ) }
-						</span>
-					) : (
-						<>
-					<div className="save-bar__actions">
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
-						</button>
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'sigma' ) }
-						</button>
-					</div>
-					<span className="save-bar__message">
-						<Icon name="alert-circle" />
-						{ __( 'Unsaved changes', 'sigma' ) }
+					{ /* Always in the bar, empty until a save, so screen readers announce it when it fills (WPD, 0.3.0). */ }
+					<span className="save-bar__saved" role="status">
+						{ ! dirty && (
+							<>
+								<Icon name="check" />
+								{ __( 'Changes saved.', 'sigma' ) }
+							</>
+						) }
 					</span>
-						</>
-					) }
+					{ /* After a save the usual content stays, hidden, so the bar keeps its height at every width (DSGN, 0.3.0). */ }
+					<div className={ dirty ? 'save-bar__content' : 'save-bar__content save-bar__content--hidden' }>
+						<div className="save-bar__actions">
+							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ () => void save() }>
+								{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
+							</button>
+							<button className="button" type="button" disabled={ busy || ! dirty } onClick={ () => setDraft( {} ) }>
+								{ __( 'Discard', 'sigma' ) }
+							</button>
+						</div>
+						<span className="save-bar__message">
+							<Icon name="alert-circle" />
+							{ __( 'Unsaved changes', 'sigma' ) }
+						</span>
+					</div>
 				</div>
 			) }
 		</Shell>

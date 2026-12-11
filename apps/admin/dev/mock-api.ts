@@ -258,6 +258,7 @@ function providersRoute( p: string, method: string, body: Record< string, unknow
 		if ( item.kind !== 'native' && item.id !== 'azure' && ! body.model && ! item.connection?.test_model ) return result( false, 'needs_model', 'Load models, then pick one to test with.' );
 		if ( body.model && item.connection ) item.connection.test_model = String( body.model );
 		const secret = ( item as PItem & { secret?: string } ).secret ?? '';
+		if ( /^busy/i.test( secret ) ) return result( false, 'status_429', 'The provider is rate limiting this key, or its quota is used up.', 120 );
 		const ok = ! /^bad/i.test( secret ) && ! ( item.test && ! item.test.ok && ! secret );
 		item.test = { ok, at: new Date().toISOString(), code: ok ? 'ok' : 'status_401' };
 		return ok ? result( true, 'ok', 'Connected.', 640 ) : result( false, 'status_401', 'The provider refused the key.', 210 );
