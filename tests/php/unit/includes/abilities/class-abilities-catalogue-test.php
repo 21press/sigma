@@ -77,6 +77,7 @@ final class Abilities_Catalogue_Test extends Unit_Test_Case {
 		parent::set_up();
 		Source::load(
 			'includes/class-settings.php',
+			'includes/ai/class-providers.php', // Provider_Abilities reads Providers::ids(); random order must not rely on another test loading it.
 			'includes/knowledge/class-knowledge-base.php',
 			'includes/services/class-settings-service.php',
 			'includes/services/class-knowledge-service.php',
