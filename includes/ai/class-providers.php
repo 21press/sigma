@@ -183,11 +183,12 @@ final class Providers {
 	}
 
 	/**
-	 * When and from which version the store was made: `{ from, at }`, or null before the migration.
-	 * `from` is '' on a fresh install (nothing to carry over), so the "moved" notice shows only on
-	 * upgraded sites.
+	 * When and from which version the store was made: `{ from, at, carried }`, or null before the
+	 * migration. `from` is '' on a fresh install. `carried` is true only when the migration carried a
+	 * real connection over (a stored 0.2.5 key, or an agent provider whose key resolves from wp-config,
+	 * Connectors or the filter): the "moved" notice shows only then.
 	 *
-	 * @return array{from: string, at: int}|null
+	 * @return array{from: string, at: int, carried: bool}|null
 	 */
 	public static function migrated(): ?array {
 		$store = self::store();
@@ -195,8 +196,9 @@ final class Providers {
 			return null;
 		}
 		return array(
-			'from' => (string) ( $store['migrated']['from'] ?? '' ),
-			'at'   => (int) ( $store['migrated']['at'] ?? 0 ),
+			'from'    => (string) ( $store['migrated']['from'] ?? '' ),
+			'at'      => (int) ( $store['migrated']['at'] ?? 0 ),
+			'carried' => (bool) ( $store['migrated']['carried'] ?? false ),
 		);
 	}
 
@@ -485,25 +487,27 @@ final class Providers {
 			if ( ! is_array( $settings ) || (int) ( $settings['choice_rev'] ?? 0 ) >= 1 ) {
 				return false;
 			}
-			$store = self::recopy( self::store() ?? self::base_store( $settings ), $settings );
+			$store  = self::recopy( self::store() ?? self::base_store( $settings ), $settings );
+			$old    = (string) ( $settings['provider'] ?? Settings::defaults()['provider'] );
+			$choice = in_array( $old, self::LEGACY_CHOICES, true ) ? $old : Settings::defaults()['provider'];
 			if ( ! isset( $store['migrated'] ) ) {
-				// Also when a key saved while the lock was held started the store: the notice still shows.
+				// Also when a key saved while the lock was held started the store.
 				$from              = (string) get_option( self::VERSION_OPTION, '' );
 				$store['migrated'] = array(
-					'from' => '' !== $from ? $from : 'unknown',
-					'at'   => time(),
+					'from'    => '' !== $from ? $from : 'unknown',
+					'at'      => time(),
+					'carried' => self::carried( $settings, $choice ),
 				);
 			}
 			self::put( $store );
-			$old                        = (string) ( $settings['provider'] ?? Settings::defaults()['provider'] );
-			$settings['agent_provider'] = in_array( $old, self::LEGACY_CHOICES, true ) ? $old : Settings::defaults()['provider'];
+			$settings['agent_provider'] = $choice;
 			$settings['choice_rev']     = 1;
 			update_option( Settings::OPTION, $settings, true );
 			Settings::flush();
 			/**
 			 * Fires after the provider store migration ran (§21.4).
 			 *
-			 * @param array{from: string, at: int}|null $migrated What the store says.
+			 * @param array{from: string, at: int, carried: bool}|null $migrated What the store says.
 			 */
 			do_action( 'sigma_providers_migrated', self::migrated() );
 		} finally {
@@ -784,6 +788,123 @@ final class Providers {
 	}
 
 	/**
+	 * Whether the migration carried a real connection over (§21.4): a stored 0.2.5 key was copied, or
+	 * the agent's provider has a key from wp-config.php, Connectors or the filter. The Test provider
+	 * never counts. A filter added after plugins_loaded (by a theme) isn't seen yet: no notice then.
+	 *
+	 * @param array<string, mixed> $settings The 0.2.5 settings.
+	 * @param string               $choice   The agent's provider.
+	 */
+	private static function carried( array $settings, string $choice ): bool {
+		foreach ( self::LEGACY as $id ) {
+			if ( '' !== (string) ( $settings[ $id . '_key_enc' ] ?? '' ) ) {
+				return true;
+			}
+		}
+		return 'mock' !== $choice && self::exists( $choice ) && '' !== self::key( $choice );
+	}
+
+	/**
+	 * Whether a provider has anything saved that removing it would clear: a stored key, saved
+	 * connection fields (or, for a keyless preset, its saved item, which is what sets it up), a last
+	 * test or loaded models. A custom one always. A key from wp-config.php or Connectors isn't saved here.
+	 *
+	 * @param string $id Provider id.
+	 */
+	public static function removable( string $id ): bool {
+		if ( ! self::exists( $id ) ) {
+			return false;
+		}
+		if ( 'custom' === self::preset_of( $id ) ) {
+			return true;
+		}
+		return array() !== self::saved_parts( $id );
+	}
+
+	/**
+	 * What is saved for a provider: key, connection, test, models (in that order).
+	 *
+	 * @param string $id Provider id.
+	 * @return list<string>
+	 */
+	private static function saved_parts( string $id ): array {
+		$parts = array();
+		$item  = self::item( $id );
+		if ( '' !== $item['key_enc'] ) {
+			$parts[] = 'key';
+		}
+		if ( self::is_compat( $id ) ) {
+			$fields = array_filter( array_intersect_key( $item, array_flip( self::FIELDS ) ), static fn( string $v ): bool => '' !== $v );
+			if ( $fields || ( ! self::needs_key( $id ) && isset( ( self::store() ?? array() )['items'][ $id ] ) ) ) {
+				$parts[] = 'connection';
+			}
+		}
+		$tests = get_option( self::TESTS_OPTION, array() );
+		if ( is_array( $tests ) && isset( $tests[ $id ] ) ) {
+			$parts[] = 'test';
+		}
+		if ( array() !== self::live( $id ) ) {
+			$parts[] = 'models';
+		}
+		return $parts;
+	}
+
+	/**
+	 * Remove any provider the agent doesn't use (§21.5): a custom one entirely, any other back to empty
+	 * (its stored key, connection, last test, loaded models and the agent's model for it). A key from
+	 * wp-config.php, Connectors or the filter stays where it is. 409 provider_in_use while the agent
+	 * uses it.
+	 *
+	 * @param string $id Provider id.
+	 * @return array{removed: bool, cleared: list<string>}|\WP_Error
+	 */
+	public static function remove( string $id ) {
+		if ( ! self::exists( $id ) ) {
+			return self::unknown();
+		}
+		if ( 'custom' === self::preset_of( $id ) ) {
+			return self::delete_custom( $id );
+		}
+		$in_use = self::in_use( $id );
+		if ( $in_use ) {
+			return $in_use;
+		}
+		$cleared = self::saved_parts( $id );
+		$store   = self::store();
+		if ( null !== $store && isset( $store['items'][ $id ] ) ) {
+			// `copied` stays: a later run of the migration must not copy the 0.2.5 key back.
+			unset( $store['items'][ $id ] );
+			self::put( $store );
+		}
+		self::forget( $id );
+		return array(
+			'removed' => array() !== $cleared,
+			'cleared' => $cleared,
+		);
+	}
+
+	/**
+	 * Drop a provider's last test, its loaded models and the agent's model for it.
+	 *
+	 * @param string $id Provider id.
+	 */
+	private static function forget( string $id ): void {
+		foreach ( array( self::TESTS_OPTION, self::LIVE_OPTION ) as $option ) {
+			$saved = get_option( $option, array() );
+			if ( is_array( $saved ) && isset( $saved[ $id ] ) ) {
+				unset( $saved[ $id ] );
+				update_option( $option, $saved, false );
+			}
+		}
+		$settings = get_option( Settings::OPTION, array() );
+		if ( is_array( $settings ) && is_array( $settings['provider_models'] ?? null ) && isset( $settings['provider_models'][ $id ] ) ) {
+			unset( $settings['provider_models'][ $id ] );
+			update_option( Settings::OPTION, $settings, true );
+			Settings::flush();
+		}
+	}
+
+	/**
 	 * Remove a provider's stored key: blocked (409 provider_in_use) while the agent uses it. A key from
 	 * wp-config.php, Connectors or the filter isn't stored here, so there is nothing to remove.
 	 *
@@ -1027,19 +1148,7 @@ final class Providers {
 		unset( $store['items'][ $id ] );
 		$store['custom'] = array_values( array_diff( self::custom_ids(), array( $id ) ) );
 		self::put( $store );
-		foreach ( array( self::TESTS_OPTION, self::LIVE_OPTION ) as $option ) {
-			$saved = get_option( $option, array() );
-			if ( is_array( $saved ) && isset( $saved[ $id ] ) ) {
-				unset( $saved[ $id ] );
-				update_option( $option, $saved, false );
-			}
-		}
-		$settings = get_option( Settings::OPTION, array() );
-		if ( is_array( $settings ) && is_array( $settings['provider_models'] ?? null ) && isset( $settings['provider_models'][ $id ] ) ) {
-			unset( $settings['provider_models'][ $id ] );
-			update_option( Settings::OPTION, $settings, true );
-			Settings::flush();
-		}
+		self::forget( $id );
 		return array(
 			'removed' => true,
 			'cleared' => array(),

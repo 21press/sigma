@@ -49,6 +49,7 @@ final class Provider_Abilities {
 				'used_by'    => $a::list_of( $a::object(), array( 'description' => __( 'What uses it: the AI agent, with its model and whether AI answers are on.', 'sigma' ) ) ),
 				'ready'      => $a::boolean( __( 'Whether it can be called now.', 'sigma' ) ),
 				'configured' => $a::boolean( __( 'Whether it is set up, so the agent can pick it.', 'sigma' ) ),
+				'removable'  => $a::boolean( __( 'Whether sigma/remove-provider has anything to remove (a custom one, or something saved).', 'sigma' ) ),
 				'test'       => array(
 					'type'        => array( 'object', 'null' ),
 					'description' => __( 'The last connection test as it is set up now ({ ok, at, code }), or null.', 'sigma' ),
@@ -126,7 +127,7 @@ final class Provider_Abilities {
 			),
 			'remove-provider'         => array(
 				'label'       => __( 'Remove an API provider', 'sigma' ),
-				'description' => __( 'Remove a custom provider entirely, or the stored key of any other one. Refused (provider_in_use) while the AI agent uses it: pick another provider first. A key in wp-config.php can only be removed there.', 'sigma' ),
+				'description' => __( 'Remove a provider the AI agent doesn\'t use: a custom one entirely, any other back to empty (its stored key, connection, last test and loaded models). Refused (provider_in_use) while the AI agent uses it: pick another provider first. A key in wp-config.php or WordPress Connectors stays, so that provider stays set up.', 'sigma' ),
 				'category'    => 'sigma-ai',
 				'annotations' => $a::write( true, true ),
 				'input'       => array(

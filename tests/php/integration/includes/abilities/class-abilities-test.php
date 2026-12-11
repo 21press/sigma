@@ -236,6 +236,24 @@ final class Abilities_Test extends Integration_Test_Case {
 		}
 	}
 
+	public function test_remove_provider_resets_any_provider_nothing_uses_and_stays_destructive(): void {
+		$this->assertTrue( wp_get_ability( 'sigma/remove-provider' )->get_meta()['annotations']['destructive'] );
+		$this->assertTrue( \TwentyOnePress\Sigma\AI\Providers::save( 'lmstudio', array( 'base_url' => 'http://localhost:1234/v1' ) ) );
+		$removed = $this->run_ability( 'sigma/remove-provider', array( 'id' => 'lmstudio' ) );
+		$this->assertSame( 200, $removed->get_status(), (string) wp_json_encode( $removed->get_data() ) );
+		$this->assertTrue( $removed->get_data()['removed'] );
+		$this->assertSame( array( 'connection' ), $removed->get_data()['cleared'] );
+		$this->assertFalse( $removed->get_data()['provider']['configured'] );
+		$this->assertFalse( \TwentyOnePress\Sigma\AI\Providers::configured( 'lmstudio' ) );
+
+		$this->settings( array( 'anthropic_key' => 'sk-ant-fixture-remove-0000' ) );
+		$this->settings( array( 'agent_provider' => 'anthropic' ) );
+		$in_use = $this->run_ability( 'sigma/remove-provider', array( 'id' => 'anthropic' ) );
+		$this->assertSame( 409, $in_use->get_status() );
+		$this->assertSame( 'provider_in_use', $in_use->get_data()['code'] );
+		$this->assertSame( 'sk-ant-fixture-remove-0000', \TwentyOnePress\Sigma\AI\Providers::key( 'anthropic' ) );
+	}
+
 	public function test_five_roles_get_what_their_caps_allow(): void {
 		$users = array(
 			'anonymous'     => 0,

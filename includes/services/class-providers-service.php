@@ -61,6 +61,7 @@ final class Providers_Service {
 			'ready'      => Providers::ready( $id ),
 			'configured' => Providers::configured( $id ),
 			'test'       => Providers::last_test( $id ),
+			'removable'  => Providers::removable( $id ),
 		);
 		if ( Providers::is_compat( $id ) ) {
 			$profile            = Providers::profile( $id );
@@ -210,16 +211,6 @@ final class Providers_Service {
 	}
 
 	/**
-	 * Delete a custom provider (409 while the agent uses it).
-	 *
-	 * @param string $id custom-<n>.
-	 * @return array{removed: bool, cleared: list<string>}|\WP_Error
-	 */
-	public static function delete_custom( string $id ) {
-		return Providers::delete_custom( $id );
-	}
-
-	/**
 	 * Remove a provider's stored key (409 while the agent uses it).
 	 *
 	 * @param string $id Provider id.
@@ -237,20 +228,20 @@ final class Providers_Service {
 	}
 
 	/**
-	 * Remove a provider for an agent (sigma/remove-provider): a custom one goes entirely; any other
-	 * loses its stored key.
+	 * Remove a provider (DELETE /admin/providers/{id}, sigma/remove-provider): a custom one goes
+	 * entirely; any other goes back to empty, and the answer has the provider as it is now (a key from
+	 * wp-config.php or Connectors still sets it up). 409 while the agent uses it.
 	 *
 	 * @param string $id Provider id.
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function remove( string $id ) {
-		if ( ! Providers::exists( $id ) ) {
-			return Providers::unknown();
+		$custom  = 'custom' === Providers::kind( $id ); // Before: a removed custom provider has no kind.
+		$removed = Providers::remove( $id );
+		if ( is_wp_error( $removed ) || $custom ) {
+			return $removed;
 		}
-		if ( 'custom' === Providers::kind( $id ) ) {
-			return self::delete_custom( $id );
-		}
-		return self::remove_key( $id );
+		return $removed + array( 'provider' => self::describe( $id ) );
 	}
 
 	/**
