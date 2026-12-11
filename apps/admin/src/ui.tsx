@@ -178,18 +178,38 @@ export function Notice( { kind = 'info', children }: { kind?: NoticeKind; childr
 	);
 }
 
-/** Transient result of an action (BIOS toast), gone after a few seconds. */
-export function Toast( { text, onDone }: { text: string; onDone: () => void } ) {
-	useEffect( () => {
-		const t = window.setTimeout( onDone, 4000 );
-		return () => window.clearTimeout( t );
-	}, [ text, onDone ] );
+/** The result of an action: where it happened (owner, 0.3.0). */
+export type ActionResult = { kind: 'success' | 'info' | 'warning' | 'danger'; text: string } | null;
+
+/**
+ * An action's result, shown in place: under the action's buttons in its card or row, or at the top of the page for
+ * page-level actions. It stays until the next action there or until dismissed. Two live regions are always present
+ * (polite for success and info, assertive for warnings and errors), so screen readers announce it when it appears.
+ */
+export function ResultNotice( { result, onDismiss, id }: { result: ActionResult; onDismiss?: () => void; id?: string } ) {
+	const box = ( r: NonNullable< ActionResult > ) => (
+		<div className={ r.kind === 'info' ? 'notice inline' : `notice notice--${ r.kind } inline` } data-result={ r.kind }>
+			<span className="app-notice">
+				<span className="app-notice__text">{ r.text }</span>
+				{ onDismiss && (
+					<span className="app-notice__actions">
+						<button type="button" className="app-notice__dismiss" aria-label={ __( 'Dismiss', 'sigma' ) } onClick={ onDismiss }>
+							<Icon name="x" />
+						</button>
+					</span>
+				) }
+			</span>
+		</div>
+	);
+	const loud = !! result && ( result.kind === 'danger' || result.kind === 'warning' );
 	return (
-		<div className="toast toast--success" role="status">
-			<span className="toast__message">{ text }</span>
-			<button className="toast__dismiss" type="button" aria-label={ __( 'Dismiss', 'sigma' ) } onClick={ onDone }>
-				<Icon name="x" />
-			</button>
+		<div className="result" id={ id }>
+			<div className="result__slot" role="status" aria-live="polite">
+				{ result && ! loud && box( result ) }
+			</div>
+			<div className="result__slot" aria-live="assertive">
+				{ result && loud && box( result ) }
+			</div>
 		</div>
 	);
 }

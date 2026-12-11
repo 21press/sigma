@@ -19,7 +19,7 @@ import {
 	type ReadFile,
 } from './knowledge-files';
 import type { KnowledgeEntry, KnowledgeImportResult, KnowledgeList } from './types';
-import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, Shell, SkeletonRows, Spinner, Toast, Toggle, focusOpener } from './ui';
+import { AppNotices, Drawer, Icon, LoadError, Modal, Notice, ResultNotice, Shell, SkeletonRows, Spinner, Toggle, focusOpener, type ActionResult } from './ui';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 type Status = 'all' | 'active' | 'draft';
@@ -60,7 +60,17 @@ export function KnowledgeScreen() {
 	const [ bulk, setBulk ] = useState< Bulk >( '' );
 	const [ panel, setPanel ] = useState< Panel >( () => ( editParam() ? { kind: 'edit', id: editParam() } : null ) );
 	const [ deleting, setDeleting ] = useState< { ids: number[]; title?: string } | null >( null );
-	const [ toast, setToast ] = useState( '' );
+	// Page-level results (owner, 0.3.0): in the page's notice area at the top, scrolled into view when the action came
+	// from further down; they stay until the next one or until dismissed.
+	const [ result, setResult ] = useState< ActionResult >( null );
+	const showResult = ( text: string ) => setResult( { kind: 'success', text } );
+	useEffect( () => {
+		if ( ! result ) return;
+		const el = document.querySelector( '#da-knowledge-result .notice' );
+		if ( ! el ) return;
+		const r = el.getBoundingClientRect();
+		if ( r.top < 0 || r.bottom > window.innerHeight ) el.scrollIntoView( { block: 'nearest' } );
+	}, [ result ] );
 	const [ busy, setBusy ] = useState( false );
 	const [ tick, setTick ] = useState( 0 );
 
@@ -86,7 +96,7 @@ export function KnowledgeScreen() {
 		setBusy( true );
 		try {
 			await put( `/admin/knowledge/${ e.id }`, { status: next } );
-			setToast( next === 'active' ? /* translators: %s: entry title. */ sprintf( __( '“%s” is active.', 'sigma' ), e.title ) : /* translators: %s: entry title. */ sprintf( __( '“%s” moved to draft.', 'sigma' ), e.title ) );
+			showResult( next === 'active' ? /* translators: %s: entry title. */ sprintf( __( '“%s” is active.', 'sigma' ), e.title ) : /* translators: %s: entry title. */ sprintf( __( '“%s” moved to draft.', 'sigma' ), e.title ) );
 			reload();
 		} catch ( err ) {
 			setError( errorText( err ) );
@@ -104,7 +114,7 @@ export function KnowledgeScreen() {
 		setBusy( true );
 		try {
 			const r = await post< { done: number[]; failed: { id: number }[] } >( '/admin/knowledge/bulk', { action, ids } );
-			setToast( action === 'activate' ? /* translators: %s: number of entries. */ sprintf( _n( '%s entry made active.', '%s entries made active.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) : /* translators: %s: number of entries. */ sprintf( _n( '%s entry moved to draft.', '%s entries moved to draft.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) );
+			showResult( action === 'activate' ? /* translators: %s: number of entries. */ sprintf( _n( '%s entry made active.', '%s entries made active.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) : /* translators: %s: number of entries. */ sprintf( _n( '%s entry moved to draft.', '%s entries moved to draft.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) );
 			setSelected( [] );
 			setBulk( '' );
 			reload();
@@ -121,10 +131,10 @@ export function KnowledgeScreen() {
 		try {
 			if ( deleting.ids.length === 1 && deleting.title !== undefined ) {
 				await del( `/admin/knowledge/${ deleting.ids[ 0 ] }` );
-				setToast( /* translators: %s: entry title. */ sprintf( __( '“%s” deleted.', 'sigma' ), deleting.title ) );
+				showResult( /* translators: %s: entry title. */ sprintf( __( '“%s” deleted.', 'sigma' ), deleting.title ) );
 			} else {
 				const r = await post< { done: number[] } >( '/admin/knowledge/bulk', { action: 'delete', ids: deleting.ids } );
-				setToast( /* translators: %s: number of entries. */ sprintf( _n( '%s entry deleted.', '%s entries deleted.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) );
+				showResult( /* translators: %s: number of entries. */ sprintf( _n( '%s entry deleted.', '%s entries deleted.', r.done.length, 'sigma' ), r.done.length.toLocaleString() ) );
 			}
 			setSelected( ( s ) => s.filter( ( id ) => ! deleting.ids.includes( id ) ) );
 			setBulk( '' );
@@ -148,6 +158,7 @@ export function KnowledgeScreen() {
 		<Shell>
 			<div className="plugin__body plugin__body--full">
 				<AppNotices />
+				<ResultNotice id="da-knowledge-result" result={ result } onDismiss={ () => setResult( null ) } />
 				<section className="card card--flush">
 					<div className="card__header">
 						<header className="page-header">
@@ -396,18 +407,13 @@ export function KnowledgeScreen() {
 					) }
 				</section>
 			</div>
-			{ toast && (
-				<div className="knowledge__toast">
-					<Toast text={ toast } onDone={ () => setToast( '' ) } />
-				</div>
-			) }
 			{ panel?.kind === 'edit' && (
 				<EntryDrawer
 					key={ `edit-${ panel.id }` }
 					id={ panel.id }
 					onClose={ closePanel }
 					onSaved={ ( t ) => {
-						setToast( t );
+						showResult( t );
 						closePanel();
 						reload();
 					} }
@@ -419,7 +425,7 @@ export function KnowledgeScreen() {
 					key="new"
 					onClose={ closePanel }
 					onSaved={ ( t ) => {
-						setToast( t );
+						showResult( t );
 						closePanel();
 						reload();
 					} }
@@ -429,7 +435,7 @@ export function KnowledgeScreen() {
 				<ImportDrawer
 					onClose={ closePanel }
 					onDone={ ( t, close ) => {
-						setToast( t );
+						showResult( t );
 						if ( close ) closePanel();
 						reload();
 					} }
@@ -492,7 +498,7 @@ function FilePick( { label, hint, onRead }: { label: string; hint: string; onRea
 }
 
 /** Edit (with an id) or Add (without). */
-function EntryDrawer( { id, onClose, onSaved, onDelete }: { id?: number; onClose: () => void; onSaved: ( toast: string ) => void; onDelete?: ( e: KnowledgeEntry ) => void } ) {
+function EntryDrawer( { id, onClose, onSaved, onDelete }: { id?: number; onClose: () => void; onSaved: ( text: string ) => void; onDelete?: ( e: KnowledgeEntry ) => void } ) {
 	const editing = id !== undefined;
 	const [ entry, setEntry ] = useState< KnowledgeEntry | null >( null );
 	const [ title, setTitle ] = useState( '' );
@@ -689,7 +695,7 @@ interface Pending extends ReadFile {
 	use: boolean;
 }
 
-function ImportDrawer( { onClose, onDone }: { onClose: () => void; onDone: ( toast: string, close: boolean ) => void } ) {
+function ImportDrawer( { onClose, onDone }: { onClose: () => void; onDone: ( text: string, close: boolean ) => void } ) {
 	const [ titles, setTitles ] = useState< Set< string > | null >( null );
 	const [ files, setFiles ] = useState< Pending[] >( [] );
 	const [ active, setActive ] = useState( false );

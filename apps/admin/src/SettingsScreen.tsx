@@ -7,7 +7,7 @@ import { ProviderPicker, agentProviderOf } from './Providers';
 import { ProvidersTab } from './ProvidersTab';
 import type { IconName } from './icons';
 import type { CheckStep, Corpus, Settings, SettingsResponse, TeamMember } from './types';
-import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Modal, Notice, Row, Sections, Shell, SkeletonRows, Spinner, Toast, Toggle } from './ui';
+import { AppNotices, Check, LoadError, MakerCard, Group, Icon, Modal, Notice, ResultNotice, Row, Sections, Shell, SkeletonRows, Spinner, Toggle, type ActionResult } from './ui';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -51,7 +51,13 @@ export function SettingsScreen() {
 	const [ data, setData ] = useState< SettingsResponse | null >( null );
 	const [ draft, setDraft ] = useState< Draft >( {} );
 	const [ error, setError ] = useState( '' );
-	const [ saved, setSaved ] = useState( '' );
+	// "Save changes" done: the save bar says so for about 3 s, then hides (owner, 0.3.0: no separate notice).
+	const [ saved, setSaved ] = useState( false );
+	useEffect( () => {
+		if ( ! saved ) return;
+		const t = window.setTimeout( () => setSaved( false ), 3000 );
+		return () => window.clearTimeout( t );
+	}, [ saved ] );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( hashView() );
 	// §7.7: "Try with real AI" in the live preview. Page state only, off on every load (it costs like a question).
@@ -83,7 +89,6 @@ export function SettingsScreen() {
 		setAttempt( ( n ) => n + 1 );
 	};
 
-	const clearSaved = useCallback( () => setSaved( '' ), [] );
 
 	// On a narrow screen the tab bar scrolls sideways: keep the current tab in it, centred (API Providers is last), also
 	// when the window narrows (a phone turned, a window resized).
@@ -118,7 +123,7 @@ export function SettingsScreen() {
 			const next = await post< SettingsResponse >( '/admin/settings', changes );
 			setData( next );
 			setDraft( {} );
-			setSaved( __( 'Changes saved.', 'sigma' ) );
+			setSaved( true );
 			return true;
 		} catch ( e ) {
 			setError( errorText( e ) );
@@ -138,7 +143,7 @@ export function SettingsScreen() {
 	}
 
 	const tab = view;
-	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, setSaved, realAi, setRealAi, providersRev };
+	const props: TabProps = { data, s, set, setData, draft, dirty, busy, setBusy, setError, realAi, setRealAi, providersRev };
 	// The API Providers tab saves each provider on its own: no Settings save bar there (§21.10).
 	const ownSave = tab === 'api-providers';
 	const live = ! data.killed && ! data.settings.admins_only;
@@ -187,7 +192,7 @@ export function SettingsScreen() {
 								{ tab === 'chat-box' && <ChatBoxTab { ...props } /> }
 								{ tab === 'agent' && <AgentTab { ...props } /> }
 								{ tab === 'human' && <HumanTab { ...props } /> }
-								{ tab === 'api-providers' && <ProvidersTab setToast={ setSaved } dirty={ providersDirty } onChanged={ () => setProvidersRev( ( n ) => n + 1 ) } /> }
+								{ tab === 'api-providers' && <ProvidersTab dirty={ providersDirty } onChanged={ () => setProvidersRev( ( n ) => n + 1 ) } /> }
 								{ ! ownSave && <Notice kind="warning">{ __( 'The look and texts are part of every page. After you save, clear your page cache (Cloudflare or a cache plugin) so visitors see the change.', 'sigma' ) }</Notice> }
 							</div>
 						</section>
@@ -224,23 +229,34 @@ export function SettingsScreen() {
 					<p>{ __( 'Your changes to this provider aren\'t saved.', 'sigma' ) }</p>
 				</Modal>
 			) }
-			{ dirty && ! ownSave && (
-				<div className="save-bar" ref={ measureSaveBar }>
-					<div className="save-bar__actions">
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
-						</button>
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'sigma' ) }
-						</button>
-					</div>
-					<span className="save-bar__message">
-						<Icon name="alert-circle" />
-						{ __( 'Unsaved changes', 'sigma' ) }
+			{ ! ownSave && ( dirty || saved ) && (
+				<div className="save-bar" ref={ measureSaveBar } data-state={ dirty ? 'dirty' : 'saved' }>
+					{ /* Always in the bar, empty until a save, so screen readers announce it when it fills (WPD, 0.3.0). */ }
+					<span className="save-bar__saved" role="status">
+						{ ! dirty && (
+							<>
+								<Icon name="check" />
+								{ __( 'Changes saved.', 'sigma' ) }
+							</>
+						) }
 					</span>
+					{ /* After a save the usual content stays, hidden, so the bar keeps its height at every width (DSGN, 0.3.0). */ }
+					<div className={ dirty ? 'save-bar__content' : 'save-bar__content save-bar__content--hidden' }>
+						<div className="save-bar__actions">
+							<button className="button button--primary" type="button" disabled={ busy || ! dirty } onClick={ () => void save() }>
+								{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
+							</button>
+							<button className="button" type="button" disabled={ busy || ! dirty } onClick={ () => setDraft( {} ) }>
+								{ __( 'Discard', 'sigma' ) }
+							</button>
+						</div>
+						<span className="save-bar__message">
+							<Icon name="alert-circle" />
+							{ __( 'Unsaved changes', 'sigma' ) }
+						</span>
+					</div>
 				</div>
 			) }
-			{ saved && ( ! dirty || ownSave ) && <Toast text={ saved } onDone={ clearSaved } /> }
 		</Shell>
 	);
 }
@@ -274,7 +290,6 @@ interface TabProps {
 	busy: boolean;
 	setBusy: ( b: boolean ) => void;
 	setError: ( e: string ) => void;
-	setSaved: ( t: string ) => void;
 	realAi: boolean;
 	setRealAi: ( on: boolean ) => void;
 	providersRev: number;
@@ -282,16 +297,18 @@ interface TabProps {
 
 /* ------------------------------------------------------------------ Chat box */
 
-function ChatBoxTab( { data, s, set, setData, busy, setBusy, setError, setSaved }: TabProps ) {
+function ChatBoxTab( { data, s, set, setData, busy, setBusy }: TabProps ) {
+	const [ rangesResult, setRangesResult ] = useState< ActionResult >( null );
 
 	const refreshRanges = async () => {
+		setRangesResult( null );
 		setBusy( true );
 		try {
 			const cloudflare = await post< SettingsResponse[ 'cloudflare' ] >( '/admin/cloudflare-ranges/refresh' );
 			setData( { ...data, cloudflare } );
-			setSaved( /* translators: %s: number of IP ranges. */ sprintf( _n( 'Cloudflare ranges refreshed: %s range.', 'Cloudflare ranges refreshed: %s ranges.', cloudflare.count, 'sigma' ), cloudflare.count.toLocaleString() ) );
+			setRangesResult( { kind: 'success', text: /* translators: %s: number of IP ranges. */ sprintf( _n( 'Cloudflare ranges refreshed: %s range.', 'Cloudflare ranges refreshed: %s ranges.', cloudflare.count, 'sigma' ), cloudflare.count.toLocaleString() ) } );
 		} catch ( e ) {
-			setError( errorText( e ) );
+			setRangesResult( { kind: 'danger', text: errorText( e ) } );
 		} finally {
 			setBusy( false );
 		}
@@ -399,6 +416,7 @@ function ChatBoxTab( { data, s, set, setData, busy, setBusy, setError, setSaved 
 							</button>
 						</div>
 					) }
+					<ResultNotice result={ rangesResult } onDismiss={ () => setRangesResult( null ) } />
 				</Row>
 			</DevPanel>
 		</Sections>
@@ -513,16 +531,18 @@ function ColoursRow( { s, set }: { s: Settings; set: SetFn } ) {
 
 /* ---------------------------------------------------------------- AI agent */
 
-function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setSaved, realAi, setRealAi, providersRev }: TabProps ) {
+function AgentTab( { data, s, set, setData, draft, busy, setBusy, realAi, setRealAi, providersRev }: TabProps ) {
+	const [ rebuildResult, setRebuildResult ] = useState< ActionResult >( null );
 
 	const rebuild = async () => {
+		setRebuildResult( null );
 		setBusy( true );
 		try {
 			const corpus = await post< Corpus >( '/admin/corpus/rebuild' );
 			setData( { ...data, corpus: { ...corpus, rebuild_pending: true } } );
-			setSaved( 'Rebuild started. It runs in the background as a logged-out visitor; reload in a minute to see the new index.' );
+			setRebuildResult( { kind: 'success', text: __( 'Rebuild started. It runs in the background as a logged-out visitor; reload in a minute to see the new index.', 'sigma' ) } );
 		} catch ( e ) {
-			setError( errorText( e ) );
+			setRebuildResult( { kind: 'danger', text: errorText( e ) } );
 		} finally {
 			setBusy( false );
 		}
@@ -589,6 +609,7 @@ function AgentTab( { data, s, set, setData, draft, busy, setBusy, setError, setS
 							{ __( 'Rebuild now', 'sigma' ) }
 						</button>
 					</div>
+					<ResultNotice result={ rebuildResult } onDismiss={ () => setRebuildResult( null ) } />
 				</Row>
 			</Group>
 
@@ -874,8 +895,10 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 	const [ testing, setTesting ] = useState( false );
 	const secret = s.turnstile_secret;
 	const keysChanged = draft.turnstile_site_key !== undefined || ( draft.turnstile_secret ?? '' ) !== '';
+	const [ testHidden, setTestHidden ] = useState( false );
 	const run = async () => {
 		setTesting( true );
+		setTestHidden( false );
 		try {
 			setTest( await post< { ok: boolean; codes: string[] } >( '/admin/turnstile/test' ) );
 		} catch ( e ) {
@@ -922,7 +945,10 @@ function SpamGroup( { data, s, set, draft, dirty }: Pick< TabProps, 'data' | 's'
 					</button>
 					{ dirty && <span className="field__hint">{ __( 'Save first.', 'sigma' ) }</span> }
 				</div>
-				{ test && ( test.ok ? <Notice kind="success">{ __( 'Secret accepted.', 'sigma' ) }</Notice> : <Notice kind="danger">{ /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'sigma' ), test.codes.join( ', ' ) || __( 'no reason given', 'sigma' ) ) }</Notice> ) }
+				<ResultNotice
+					result={ test && ! testHidden ? ( test.ok ? { kind: 'success', text: __( 'Secret accepted.', 'sigma' ) } : { kind: 'danger', text: /* translators: %s: Cloudflare's error codes. */ sprintf( __( 'Cloudflare refused it: %s.', 'sigma' ), test.codes.join( ', ' ) || __( 'no reason given', 'sigma' ) ) } ) : null }
+					onDismiss={ () => setTestHidden( true ) }
+				/>
 			</Row>
 			<Row label={ __( 'Appearance', 'sigma' ) } htmlFor="da-ts-look">
 				<select id="da-ts-look" className="field__select" value={ s.turnstile_appearance } onChange={ ( e ) => set( 'turnstile_appearance', e.target.value as Settings[ 'turnstile_appearance' ] ) }>
@@ -1058,7 +1084,7 @@ function TeamGroup( { initial, s, set, onTeam }: { initial: TeamMember[]; s: Set
 					<span className="setting__note">{ unsaved ? __( 'Save the team first.', 'sigma' ) : __( 'The chat box keeps its own copies. They also refresh on save and daily.', 'sigma' ) }</span>
 				</div>
 			) }
-			{ refreshError && <Notice kind="danger">{ refreshError }</Notice> }
+			<ResultNotice result={ refreshError ? { kind: 'danger', text: refreshError } : null } onDismiss={ () => setRefreshError( '' ) } />
 			<div className="settings">
 				<Row label={ __( 'Add', 'sigma' ) } htmlFor="da-team-search">
 					<div className="field">
@@ -1233,7 +1259,7 @@ function MailGroup( { data, s, draft, set, dirty }: { data: SettingsResponse; s:
 						{ running === 'test' ? __( 'Sending…', 'sigma' ) : __( 'Send test email', 'sigma' ) }
 					</button>
 				</div>
-				{ message && <Notice kind={ message.kind }>{ message.text }</Notice> }
+				<ResultNotice result={ message } onDismiss={ () => setMessage( null ) } />
 				{ report && (
 					<table className="table">
 						<tbody>

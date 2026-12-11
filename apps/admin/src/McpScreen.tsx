@@ -185,8 +185,8 @@ function McpBody( { data, setData }: { data: AbilitiesResponse; setData: ( d: Ab
 					const deletes = c.abilities.filter( ( a ) => a.destructive ).length;
 					const summary = [
 						/* translators: %s: number of abilities. */ sprintf( _n( '%s ability', '%s abilities', c.abilities.length, 'sigma' ), c.abilities.length.toLocaleString() ),
-						writes ? /* translators: %s: number of abilities that change data. */ sprintf( _n( '%s changes data', '%s change data', writes, 'sigma' ), writes.toLocaleString() ) : '',
-						deletes ? /* translators: %s: number of abilities that delete. */ sprintf( _n( '%s deletes', '%s delete', deletes, 'sigma' ), deletes.toLocaleString() ) : '',
+						writes ? /* translators: %s: number of abilities that change data. */ sprintf( _n( '%s can change data', '%s can change data', writes, 'sigma' ), writes.toLocaleString() ) : '',
+						deletes ? /* translators: %s: number of abilities that delete. */ sprintf( _n( '%s can delete', '%s can delete', deletes, 'sigma' ), deletes.toLocaleString() ) : '',
 					].filter( Boolean );
 					return (
 						<details key={ c.slug } className="panel mcp__category" data-category={ c.slug }>

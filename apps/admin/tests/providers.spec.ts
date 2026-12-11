@@ -2,11 +2,13 @@
 // of WPD's routes (dev/mock-api.ts, ?providers=upgraded | constant | empty | many). §21.6's Playwright cases: an upgraded
 // site's state, add / test / rename / remove and the in-use block, Custom twice, the empty state, the Setup step, light
 // and dark, phone and 1280–1600 px.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const calls = ( p: Page, re: RegExp ) =>
 	p.evaluate( ( src ) => ( window as any ).__kbCalls.filter( ( c: any ) => new RegExp( src ).test( `${ c.method } ${ c.path }` ) ).map( ( c: any ) => ( { call: `${ c.method } ${ c.path }`, data: c.data } ) ), re.source );
 const row = ( p: Page, id: string ) => p.locator( `.prow[data-row="${ id }"]` );
+/** An action's result where it happened (owner, 0.3.0): a row's under its buttons, or the list's by Add provider. */
+const result = ( scope: Page | Locator ) => scope.locator( '[data-result]' );
 /** The Select's trigger, then the option by its visible label. */
 async function choose( p: Page, trigger: string, option: string | RegExp ) {
 	await p.locator( trigger ).click();
@@ -120,12 +122,19 @@ test( 'add OpenAI: save, test, the row; then pick it for the agent @mobile', asy
 	await expect( r ).toContainText( 'Saved. Test the connection to finish.' );
 	await expect( r.locator( '.prow__meta' ) ).toContainText( 'Not used yet' );
 	expect( ( await calls( page, /POST .*providers\/openai$/ ) )[ 0 ].data ).toEqual( { key: 'sk-test-1234' } );
-	// Test: one call, then the row closes with the result.
-	await r.getByRole( 'button', { name: 'Test connection' } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'OpenAI is connected. It answered in 0.6 s.' );
-	await expect( r.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'false' );
+	await expect( result( r ) ).toHaveText( 'OpenAI saved.' ); // Save's result, in the row
+	// Test: one call; the result shows in the row, under its buttons, and the row stays open. No floating notice.
+	const testBtn = r.getByRole( 'button', { name: 'Test connection' } );
+	await testBtn.click();
+	await expect( result( r ) ).toHaveText( 'OpenAI is connected. It answered in 0.6 s.' );
+	await expect( r.locator( '.notice--success[data-result]' ) ).toBeVisible();
+	await expect( r.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'true' );
+	const b = ( await testBtn.boundingBox() )!;
+	const n = ( await result( r ).boundingBox() )!;
+	expect( n.y ).toBeGreaterThanOrEqual( b.y + b.height ); // under the buttons
+	expect( n.y - ( b.y + b.height ) ).toBeLessThan( 120 ); // right under them, in the same card
 	await expect( r.locator( '.prow__meta' ) ).toContainText( 'Tested just now' );
-	await expect( page.locator( '#da-prow-openai' ) ).toBeFocused();
+	await expect( page.locator( '.toast' ) ).toHaveCount( 0 );
 	expect( ( await calls( page, /openai\/test/ ) ).length ).toBe( 1 );
 } );
 
@@ -141,7 +150,7 @@ test( 'the Connection card: switch the agent to another provider and model, save
 	await page.getByRole( 'option', { name: /qwen Model 5\b/ } ).click();
 	await expect( page.locator( '#da-service-model' ) ).toHaveAttribute( 'data-value', 'qwen/model-005' );
 	await page.getByRole( 'button', { name: 'Save changes' } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Changes saved.' );
+	await expect( page.locator( '.save-bar' ) ).toContainText( 'Changes saved.' );
 	const saved = ( await calls( page, /POST .*\/admin\/settings$/ ) ).pop()!.data;
 	expect( saved ).toEqual( { agent_provider: 'openrouter', provider_models: { openrouter: 'qwen/model-005' } } );
 	// The Test provider is still offered on a local site.
@@ -170,7 +179,7 @@ test( 'the in-use block: the agent\'s provider can\'t lose its key; another one 
 	const dialog = page.getByRole( 'dialog', { name: 'Remove the saved OpenRouter key?' } );
 	await dialog.getByRole( 'button', { name: 'Remove key' } ).click();
 	await expect( o ).toHaveCount( 0 );
-	await expect( page.locator( '.toast' ) ).toContainText( 'The saved OpenRouter key was removed.' );
+	await expect( result( page.locator( '.providers__result' ) ) ).toHaveText( 'The saved OpenRouter key was removed.' );
 	await expect( page.locator( '#da-add-open' ) ).toBeFocused();
 
 	// The server's own 409 (another tab switched the agent to the gateway meanwhile) shows the same block.
@@ -191,7 +200,7 @@ test( 'Custom twice: two entries, a name must be new, rename, remove', async ( {
 		await page.locator( '#da-name-custom' ).fill( name );
 		await page.locator( '#da-base-url-custom' ).fill( url );
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
-		await expect( page.locator( '.toast' ) ).toContainText( `${ name } saved.` );
+		await expect( result( page ).filter( { hasText: `${ name } saved.` } ) ).toBeVisible();
 	}
 	await expect( row( page, 'custom-1' ) ).toContainText( 'Gateway A' );
 	await expect( row( page, 'custom-2' ) ).toContainText( 'Gateway B' );
@@ -227,7 +236,7 @@ test( 'a compatible provider: Load models, pick one to test with; a changed addr
 	await expect( c.locator( '[data-status]' ) ).toHaveText( 'Test failed' );
 	await c.locator( '.prow__btn' ).click();
 	await c.getByRole( 'button', { name: 'Load models' } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( '2 models loaded.' );
+	await expect( result( c ) ).toHaveText( '2 models loaded.' );
 	await expect( page.locator( '#da-test-model-custom-1' ) ).toHaveAttribute( 'data-value', 'llama-4-scout' );
 	await choose( page, '#da-test-model-custom-1', /qwen-3-32b/ );
 	await c.getByRole( 'button', { name: 'Test connection' } ).click();
@@ -249,6 +258,25 @@ test( 'a compatible provider: Load models, pick one to test with; a changed addr
 	await expect( c.locator( '[data-status]' ) ).not.toContainText( '9q8w' );
 } );
 
+test( 'other refusals read "message (code)"; a missing test model is info, not an error', async ( { page } ) => {
+	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
+	await page.getByRole( 'button', { name: 'Add provider' } ).click();
+	await choose( page, '#da-add-provider', /^Google/ );
+	await page.locator( '#da-key-google' ).fill( 'busy-0000' );
+	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+	const g = row( page, 'google' );
+	await g.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( result( g ) ).toHaveText( 'The provider is rate limiting this key, or its quota is used up. (status_429)' );
+	await expect( g.locator( '.notice--danger[data-result]' ) ).toBeVisible();
+	// A Custom entry with no model picked: the hint is info.
+	await page.goto( '/?screen=settings&providers=many#api-providers' );
+	const c = row( page, 'custom-1' );
+	await c.locator( '.prow__btn' ).click();
+	await c.getByRole( 'button', { name: 'Test connection' } ).click();
+	await expect( c.locator( '[data-result="info"]' ) ).toHaveText( 'Load models, then pick one to test with.' ); // the info tone: the kit's plain .notice
+	await expect( c.locator( '.notice--danger[data-result]' ) ).toHaveCount( 0 );
+} );
+
 test( 'a refused key: "Test failed", the reason, and the row stays open', async ( { page } ) => {
 	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
 	await page.getByRole( 'button', { name: 'Add provider' } ).click();
@@ -257,7 +285,8 @@ test( 'a refused key: "Test failed", the reason, and the row stays open', async 
 	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 	const g = row( page, 'google' );
 	await g.getByRole( 'button', { name: 'Test connection' } ).click();
-	await expect( g.locator( '.provider__result' ) ).toContainText( 'The provider refused: status_401' );
+	await expect( result( g ) ).toHaveText( 'The provider refused the key. Check it, or paste a new one.' ); // said once, no code
+	await expect( g.locator( '.notice--danger[data-result]' ) ).toBeVisible(); // the same spot as a success
 	await expect( g.locator( '[data-status]' ) ).toHaveText( 'Test failed' );
 	await expect( g.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'true' );
 } );
@@ -267,7 +296,7 @@ test( 'over the limit (429 rate_limited): Test and Load models say to wait; noth
 	const o = row( page, 'openrouter' );
 	await o.locator( '.prow__btn' ).click();
 	await o.getByRole( 'button', { name: 'Test connection' } ).click();
-	await expect( o.locator( '.provider__result' ) ).toContainText( 'Too many tries for this provider. Wait 42 seconds and try again.' );
+	await expect( result( o ) ).toContainText( 'Too many tries for this provider. Wait 42 seconds and try again.' );
 	await expect( o.locator( '[data-status]' ) ).toHaveText( /^Connected/ );
 	await o.getByRole( 'button', { name: 'Load models' } ).click();
 	await expect( o.locator( '.notice--warning' ) ).toContainText( 'Wait 42 seconds' );
@@ -481,7 +510,7 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 		await page.getByRole( 'button', { name: 'Add provider' } ).click();
 		await choose( page, '#da-add-provider', /^Ollama/ );
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
-		await expect( page.locator( '.toast' ) ).toContainText( 'Ollama (this server) saved.' );
+		await expect( result( row( page, 'ollama' ) ) ).toHaveText( 'Ollama (this server) saved.' );
 		const r = row( page, 'ollama' );
 		await r.getByRole( 'button', { name: 'Remove provider' } ).click();
 		const dialog = page.getByRole( 'dialog', { name: 'Remove Ollama (this server)?' } );
@@ -489,7 +518,7 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 		await expect( dialog ).not.toContainText( 'wp-config.php' ); // no key to mention
 		await dialog.getByRole( 'button', { name: 'Remove' } ).click();
 		await expect( r ).toHaveCount( 0 );
-		await expect( page.locator( '.toast' ) ).toContainText( 'Ollama (this server) removed.' );
+		await expect( result( page.locator( '.providers__result' ) ) ).toHaveText( 'Ollama (this server) removed.' );
 		await expect( page.locator( '#da-add-open' ) ).toBeFocused();
 		expect( ( await calls( page, /DELETE/ ) ).map( ( c ) => c.call ) ).toEqual( [ 'DELETE /sigma/v1/admin/providers/ollama' ] );
 		await page.locator( '#da-add-open' ).click();
@@ -515,11 +544,11 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 		const dialog = page.getByRole( 'dialog', { name: 'Remove OpenAI?' } );
 		await expect( dialog ).toContainText( 'A key in wp-config.php or WordPress Connectors stays where it is.' );
 		await dialog.getByRole( 'button', { name: 'Remove' } ).click();
-		await expect( page.locator( '.toast' ) ).toContainText( 'The saved OpenAI settings were removed. Its key from outside Sigma still works.' );
+		await expect( result( r ) ).toHaveText( 'The saved OpenAI settings were removed. Its key from outside Sigma still works.' );
 		await expect( r ).toHaveCount( 1 );
 		await expect( page.locator( '#da-prow-openai' ) ).toBeFocused();
 		await expect( r.locator( '.prow__meta' ) ).not.toContainText( 'Tested' );
-		await r.locator( '.prow__btn' ).click();
+		await expect( r.locator( '.prow__btn' ) ).toHaveAttribute( 'aria-expanded', 'true' ); // the row stays open under the result
 		await expect( r ).toContainText( 'wp-config.php' );
 		await expect( r.getByRole( 'button', { name: 'Remove provider' } ) ).toHaveCount( 0 );
 	} );
@@ -533,19 +562,53 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 	} );
 } );
 
-test( 'a new Custom entry keeps what was typed while the screen re-renders (a toast going away) @mobile', async ( { page } ) => {
+test( 'a new Custom entry keeps what was typed while the screen re-renders (a result showing) @mobile', async ( { page } ) => {
 	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
 	await page.getByRole( 'button', { name: 'Add provider' } ).click();
 	await choose( page, '#da-add-provider', /^Custom \(OpenAI-compatible\)/ );
 	await page.locator( '#da-name-custom' ).fill( 'Gateway A' );
 	await page.locator( '#da-base-url-custom' ).fill( 'https://a.example.com/v1' );
 	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
-	await expect( page.locator( '.toast' ) ).toContainText( 'Gateway A saved.' );
+	await expect( result( page ).filter( { hasText: 'Gateway A saved.' } ) ).toBeVisible();
 	await page.getByRole( 'button', { name: 'Add provider' } ).click();
 	await choose( page, '#da-add-provider', /^Custom \(OpenAI-compatible\)/ );
 	await page.locator( '#da-name-custom' ).fill( 'Gateway B' );
 	await page.locator( '#da-base-url-custom' ).fill( 'https://b.example.com/v1' );
-	await expect( page.locator( '.toast' ) ).toHaveCount( 0, { timeout: 8000 } ); // the screen re-renders here
+	await page.getByRole( 'switch', { name: 'Dark look' } ).click(); // the screen re-renders here
 	await expect( page.locator( '#da-name-custom' ) ).toHaveValue( 'Gateway B' );
 	await expect( page.locator( '#da-base-url-custom' ) ).toHaveValue( 'https://b.example.com/v1' );
+} );
+
+test( 'the open row\'s accent bar is straight and square, and stops short of the card\'s rounded corners (also in RTL) @mobile', async ( { page } ) => {
+	for ( const rtl of [ false, true ] ) {
+		await page.goto( `/?screen=settings&providers=many${ rtl ? '&rtl=1' : '' }#api-providers` );
+		const first = page.locator( '.providers__list > .prow' ).first();
+		await first.locator( '.prow__btn' ).click();
+		await expect( first ).toHaveClass( /prow--open/ );
+		const m = await first.evaluate( ( el ) => {
+			const bar = getComputedStyle( el, '::before' );
+			const r = el.getBoundingClientRect();
+			const box = el.closest( '.providers__box' )!;
+			return {
+				radius: parseFloat( getComputedStyle( box ).borderTopLeftRadius ),
+				top: parseFloat( bar.top ),
+				bottom: parseFloat( bar.bottom ),
+				left: bar.left,
+				right: bar.right,
+				width: bar.width,
+				barRadius: bar.borderTopLeftRadius,
+				shadow: getComputedStyle( el ).boxShadow,
+				isFirst: el === el.parentElement!.firstElementChild,
+				h: r.height,
+			};
+		} );
+		expect( m.isFirst ).toBe( true );
+		expect( m.radius ).toBeGreaterThan( 0 );
+		expect( m.top ).toBeGreaterThanOrEqual( m.radius ); // starts below the corner's curve
+		expect( m.bottom ).toBeGreaterThanOrEqual( m.radius );
+		expect( m.width ).toBe( '3px' );
+		expect( m.barRadius ).toBe( '0px' ); // square ends
+		expect( m.shadow ).toBe( 'none' ); // no inset shadow that would bend with the corner
+		expect( rtl ? m.right : m.left ).toBe( '0px' ); // on the inline-start side
+	}
 } );

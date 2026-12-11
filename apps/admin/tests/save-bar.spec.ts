@@ -151,7 +151,7 @@ test( 'the preview fails to load (widget blocked): its card sits above the bar, 
 	const b = await box( page, '.save-bar' );
 	expect( c.y + c.height ).toBeLessThanOrEqual( b.y + 0.5 );
 	await page.getByRole( 'button', { name: 'Save changes' } ).click(); // a real click: nothing may cover it
-	await expect( page.locator( '.toast' ) ).toContainText( 'Changes saved.' );
+	await expect( bar( page ) ).toContainText( 'Changes saved.' );
 	await expect( bar( page ) ).toHaveCount( 0 );
 } );
 
@@ -168,4 +168,26 @@ test( 'more room in the bar (owner, 0.3.0): 20 px above and below on desktop, 16
 	// The page keeps exactly the bar's height free at its end, so the bar never covers the last field.
 	const spacer = await page.locator( '#sigma-admin > .sigma-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).paddingBottom ) );
 	expect( spacer ).toBe( Math.ceil( b.height ) );
+} );
+
+test( 'Save changes: the bar itself says "Changes saved." with a check for about 3 s, then hides; no floating notice @mobile', async ( { page } ) => {
+	await dirtyShort( page );
+	const before = await box( page, '.save-bar' );
+	await expect( bar( page ).getByRole( 'status' ) ).toBeEmpty(); // the live region is there before the save (WPD)
+	await page.getByRole( 'button', { name: 'Save changes' } ).click();
+	await expect( bar( page ) ).toHaveAttribute( 'data-state', 'saved' );
+	await expect( bar( page ).locator( '.save-bar__saved' ) ).toHaveText( 'Changes saved.' );
+	// The same height as the bar with its buttons (DSGN, 0.3.0), and the message centred in it.
+	const after = await box( page, '.save-bar' );
+	expect( Math.abs( after.height - before.height ) ).toBeLessThanOrEqual( 0.5 );
+	const m = ( await bar( page ).locator( '.save-bar__saved .icon' ).boundingBox() )!;
+	expect( Math.abs( m.y + m.height / 2 - ( after.y + after.height / 2 ) ) ).toBeLessThanOrEqual( 1 );
+	await expect( bar( page ).locator( '.save-bar__saved svg' ) ).toBeVisible();
+	await expect( bar( page ).getByRole( 'button' ) ).toHaveCount( 0 );
+	await expect( page.locator( '.toast' ) ).toHaveCount( 0 );
+	await page.waitForTimeout( 2500 );
+	await expect( bar( page ) ).toBeVisible(); // still there at 2.5 s
+	await expect( bar( page ) ).toHaveCount( 0, { timeout: 1500 } ); // gone by about 3 s
+	// The page's spacer goes with it.
+	expect( await page.locator( '#sigma-admin > .sigma-admin' ).evaluate( ( el ) => getComputedStyle( el ).paddingBottom ) ).toBe( '0px' );
 } );

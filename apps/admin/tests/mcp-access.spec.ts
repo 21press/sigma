@@ -35,7 +35,7 @@ test( 'each category is a closed disclosure with its counts; texts show `code`, 
 	await page.goto( '/wp-admin/admin.php?page=sigma-mcp' );
 	const settings = page.locator( 'details[data-category="sigma-settings"]' );
 	await expect( page.locator( 'details.mcp__category[open]' ) ).toHaveCount( 0 );
-	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 changes data · 2 delete' );
+	await expect( settings.locator( '.mcp__category-sum' ) ).toHaveText( '5 abilities · 1 can change data · 2 can delete' );
 	await expect( page.locator( 'details[data-category="sigma-overview"] .mcp__category-sum' ) ).toHaveText( '1 ability' );
 	await expect( settings.locator( '[data-ability="sigma/update-settings"]' ) ).toBeHidden();
 	// Desktop: closed, the whole page fits in about one screen.
@@ -169,5 +169,22 @@ test( 'phone and 1280–1600 px: no sideways scroll @mobile', async ( { page } )
 		await page.goto( '/wp-admin/admin.php?page=sigma-mcp&mcp=both' );
 		await expect( page.locator( '[data-ability]' ) ).toHaveCount( 40 );
 		expect( await page.evaluate( () => document.documentElement.scrollWidth <= window.innerWidth ), `${ width }` ).toBe( true );
+	}
+} );
+
+test( 'the "Abilities" heading and its count pill are centred on one line (within 1 px) @mobile', async ( { page } ) => {
+	await page.goto( '/wp-admin/admin.php?page=sigma-mcp' );
+	const head = page.locator( '.mcp__list-head' );
+	const mid = async ( sel: string ) => {
+		const b = ( await head.locator( sel ).boundingBox() )!;
+		return b.y + b.height / 2;
+	};
+	expect( Math.abs( ( await mid( '.card__section-title' ) ) - ( await mid( '.badge--count' ) ) ) ).toBeLessThanOrEqual( 1 );
+	// The same for every category's title and its counts.
+	for ( const c of await page.locator( '.mcp__category-head' ).all() ) {
+		const t = ( await c.locator( '.mcp__category-title' ).boundingBox() )!;
+		const n = ( await c.locator( '.mcp__category-sum' ).boundingBox() )!;
+		if ( n.y >= t.y + t.height - 1 ) continue; // on a phone the summary wraps under its title, by design
+		expect( Math.abs( t.y + t.height / 2 - ( n.y + n.height / 2 ) ) ).toBeLessThanOrEqual( 1 );
 	}
 } );
