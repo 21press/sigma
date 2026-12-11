@@ -1,0 +1,139 @@
+// §21.11: the Settings save bar is fixed to the window's bottom edge, from the admin menu to the right edge, with
+// [Save changes] [Discard] and then the message, all on the left. The harness draws wp-admin's menu with ?wpmenu=1
+// (?wpmenu=folded folds it, ?rtl=1 mirrors the page), sized as admin-menu.css sizes it.
+import { expect, test, type Page } from '@playwright/test';
+import { openPreview } from './preview';
+
+const bar = ( p: Page ) => p.locator( '.save-bar' );
+const box = async ( p: Page, sel: string ) => ( await p.locator( sel ).first().boundingBox() )!;
+const viewport = ( p: Page ) => p.evaluate( () => ( { w: document.documentElement.clientWidth, h: window.innerHeight } ) );
+
+// Short tab: Human support with the handoff switched off (that click is the unsaved change). Long: AI agent.
+async function dirtyShort( p: Page, query = 'wpmenu=1' ) {
+	await p.goto( `/?screen=settings&${ query }#human` );
+	await p.locator( 'label.toggle', { has: p.getByRole( 'checkbox', { name: 'Let visitors reach the team' } ) } ).locator( '.toggle__track' ).click();
+	await expect( bar( p ) ).toBeVisible();
+}
+async function dirtyLong( p: Page, query = 'wpmenu=1' ) {
+	await p.goto( `/?screen=settings&${ query }#agent` );
+	await p.locator( 'label.toggle', { has: p.getByRole( 'checkbox', { name: 'Answer with AI' } ) } ).locator( '.toggle__track' ).click();
+	await expect( bar( p ) ).toBeVisible();
+}
+
+async function expectAtBottom( p: Page, label: string ) {
+	const b = await box( p, '.save-bar' );
+	const v = await viewport( p );
+	expect( Math.round( b.y + b.height ), label ).toBe( v.h );
+}
+
+test.describe( 'at 1440 × 900', () => {
+	test.use( { viewport: { width: 1440, height: 900 } } );
+
+	for ( const [ name, dirty ] of [ [ 'a short tab (Human, handoff off)', dirtyShort ], [ 'a long tab (AI agent)', dirtyLong ] ] as const ) {
+		test( `${ name }: the bar sits on the window's bottom edge, at the top and scrolled to the end; nothing ends under it`, async ( { page } ) => {
+			await dirty( page );
+			await expectAtBottom( page, 'top' );
+			await page.evaluate( () => window.scrollTo( 0, document.documentElement.scrollHeight ) );
+			await page.waitForTimeout( 100 );
+			await expectAtBottom( page, 'scrolled to the end' );
+			// The last thing in the page (the cache notice under the tab) ends at or above the bar's top.
+			const bar = await box( page, '.save-bar' );
+			const last = await page.evaluate( () => {
+				const els = Array.from( document.querySelectorAll( '.sigma-admin .columns__main .notice, .sigma-admin .columns__main .card, .sigma-admin .columns__aside > *' ) );
+				return Math.max( ...els.map( ( e ) => e.getBoundingClientRect().bottom ) );
+			} );
+			expect( last ).toBeLessThanOrEqual( bar.y + 0.5 );
+		} );
+	}
+
+	test( 'the bar starts at the admin menu\'s edge: 160 px, 36 px folded; mirrored in RTL', async ( { page } ) => {
+		await dirtyShort( page );
+		let b = await box( page, '.save-bar' );
+		expect( b.x ).toBe( 160 );
+		expect( b.x + b.width ).toBe( ( await viewport( page ) ).w );
+		await dirtyShort( page, 'wpmenu=folded' );
+		expect( ( await box( page, '.save-bar' ) ).x ).toBe( 36 );
+		await dirtyShort( page, 'wpmenu=1&rtl=1' );
+		b = await box( page, '.save-bar' );
+		expect( b.x ).toBe( 0 );
+		expect( b.x + b.width ).toBe( ( await viewport( page ) ).w - 160 );
+		// In RTL "left" in the flow is the right: Save sits at the bar's right edge, by the menu.
+		const save = await box( page, '.save-bar .button--primary' );
+		expect( b.x + b.width - ( save.x + save.width ) ).toBeLessThanOrEqual( 32 );
+	} );
+
+	test( 'order: [Save changes] [Discard], then the message, all on the left; Tab goes Save → Discard', async ( { page, browserName } ) => {
+		await dirtyShort( page );
+		await expect( bar( page ).locator( 'button, .save-bar__message' ) ).toHaveText( [ 'Save changes', 'Discard', 'Unsaved changes' ] );
+		const b = await box( page, '.save-bar' );
+		const save = await box( page, '.save-bar .button--primary' );
+		const discard = await box( page, '.save-bar .button:not(.button--primary)' );
+		const msg = await box( page, '.save-bar__message' );
+		expect( save.x - b.x ).toBeLessThanOrEqual( 32 ); // the bar's padding
+		expect( discard.x ).toBeGreaterThan( save.x + save.width );
+		expect( msg.x ).toBeGreaterThan( discard.x + discard.width );
+		expect( msg.x + msg.width ).toBeLessThan( b.x + b.width / 2 ); // left, not pushed to the right edge
+		// Safari doesn't Tab to buttons unless the user turns that on ("Press Tab to highlight each item").
+		test.skip( browserName === 'webkit', 'WebKit skips buttons on Tab by default' );
+		await page.getByRole( 'button', { name: 'Save changes' } ).focus();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByRole( 'button', { name: 'Discard' } ) ).toBeFocused();
+		await page.keyboard.press( 'Shift+Tab' );
+		await expect( page.getByRole( 'button', { name: 'Save changes' } ) ).toBeFocused();
+	} );
+
+	test( 'dark mode: the same place, a dark surface, readable', async ( { page } ) => {
+		await dirtyShort( page );
+		await page.getByRole( 'button', { name: 'Switch to dark look' } ).click();
+		await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
+		await page.waitForTimeout( 1000 );
+		await expectAtBottom( page, 'dark' );
+		const [ bg, fg ] = await bar( page ).evaluate( ( el ) => [ getComputedStyle( el ).backgroundColor, getComputedStyle( el.querySelector( '.save-bar__message' )! ).color ] );
+		const lum = ( c: string ) => {
+			const [ r, g, b ] = ( c.match( /[\d.]+/g ) || [] ).slice( 0, 3 ).map( ( v ) => ( ( Number( v ) / 255 ) <= 0.03928 ? Number( v ) / 255 / 12.92 : ( ( Number( v ) / 255 + 0.055 ) / 1.055 ) ** 2.4 ) );
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		expect( lum( bg ) ).toBeLessThan( 0.1 );
+		const ratio = ( Math.max( lum( bg ), lum( fg ) ) + 0.05 ) / ( Math.min( lum( bg ), lum( fg ) ) + 0.05 );
+		expect( ratio ).toBeGreaterThanOrEqual( 4.5 );
+	} );
+
+	test( 'the live preview on the left: the buttons stay clear of its chat box', async ( { page } ) => {
+		// Folded, so the launcher (24 px from the window's edge, 56 px wide) reaches past the menu and over the bar.
+		await page.goto( '/?screen=settings&wpmenu=folded&position=left#agent' );
+		await page.locator( 'label.toggle', { has: page.getByRole( 'checkbox', { name: 'Answer with AI' } ) } ).locator( '.toggle__track' ).click();
+		await expect( bar( page ) ).toBeVisible();
+		await openPreview( page );
+		const launcher = ( await page.locator( 'sigma-chat .da-launcher' ).boundingBox() )!;
+		const save = await box( page, '.save-bar .button--primary' );
+		expect( save.x ).toBeGreaterThanOrEqual( launcher.x + launcher.width );
+		// And the menu isn't counted twice: the buttons start right after the clearance, not 36 px past it.
+		expect( save.x ).toBeLessThanOrEqual( launcher.x + launcher.width + 32 );
+	} );
+} );
+
+test( 'auto-fold: 36 px at 960 px or less, 0 at 782 px or less', async ( { page } ) => {
+	await page.setViewportSize( { width: 900, height: 800 } );
+	await dirtyShort( page );
+	expect( ( await box( page, '.save-bar' ) ).x ).toBe( 36 );
+	await page.setViewportSize( { width: 782, height: 800 } );
+	await page.waitForTimeout( 100 );
+	expect( ( await box( page, '.save-bar' ) ).x ).toBe( 0 );
+} );
+
+test( 'phone (375 px, or the phone projects\' own screens): full width on the bottom edge, the message wraps under the buttons @mobile', async ( { page }, info ) => {
+	if ( ! info.project.use.isMobile ) await page.setViewportSize( { width: 375, height: 700 } );
+	await dirtyShort( page );
+	const b = await box( page, '.save-bar' );
+	expect( b.x ).toBe( 0 );
+	expect( Math.round( b.width ) ).toBe( ( await viewport( page ) ).w );
+	await expectAtBottom( page, 'phone' );
+	const save = await box( page, '.save-bar .button--primary' );
+	const msg = await box( page, '.save-bar__message' );
+	expect( msg.y ).toBeGreaterThanOrEqual( save.y + save.height - 1 );
+	const over = await page.evaluate( () => ( document.querySelector( '.save-bar' ) as HTMLElement ).scrollWidth - ( document.querySelector( '.save-bar' ) as HTMLElement ).clientWidth );
+	expect( over ).toBe( 0 );
+	await page.evaluate( () => window.scrollTo( 0, document.documentElement.scrollHeight ) );
+	await page.waitForTimeout( 100 );
+	await expectAtBottom( page, 'phone, scrolled' );
+} );

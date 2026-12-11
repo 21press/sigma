@@ -16,11 +16,40 @@
 	@media (max-width: 782px) { #wpadminbar { height: 46px; } html { padding-top: 46px; } }
 	.wrap { margin: 10px 20px 0 2px; }
 	@media (max-width: 782px) { .wrap { margin: 10px 12px 0; } }
+	/* wp-admin's page bottom (common.css): #wpbody-content keeps 65 px under the app for #wpfooter. */
+	#wpbody-content { padding-bottom: 65px; }
+	#wpfooter { position: absolute; inset-inline: 0; bottom: 0; height: 40px; pointer-events: none; } /* empty stand-in: hit tests reach the page */
+	body { position: relative; min-height: calc(100vh - 32px); }
+	@media (max-width: 782px) { body { min-height: calc(100vh - 46px); } }
+	/* wp-admin's menu (?wpmenu=1, or ?wpmenu=folded; ?rtl=1 mirrors it), as admin-menu.css and common.css size it:
+	   160px, 36px folded or auto-folded at 960px or less, hidden at 782px or less. Off by default. */
+	#adminmenuwrap { display: none; }
+	.wpmenu #adminmenuwrap { display: block; position: fixed; inset-block: 32px 0; inset-inline-start: 0; width: 160px; background: #1d2327; z-index: 9990; }
+	.wpmenu #wpcontent { margin-inline-start: 160px; }
+	.wpmenu.folded #adminmenuwrap { width: 36px; }
+	.wpmenu.folded #wpcontent { margin-inline-start: 36px; }
+	@media (max-width: 960px) { .wpmenu.auto-fold #adminmenuwrap { width: 36px; } .wpmenu.auto-fold #wpcontent { margin-inline-start: 36px; } }
+	@media (max-width: 782px) { .wpmenu.auto-fold #adminmenuwrap { display: none; } .wpmenu.auto-fold #wpcontent { margin-inline-start: 0; } }
 </style>
+<script>
+	( () => {
+		const q = new URLSearchParams( location.search );
+		const menu = q.get( 'wpmenu' );
+		addEventListener( 'DOMContentLoaded', () => {
+			if ( menu ) document.body.classList.add( 'wpmenu', 'auto-fold', ...( menu === 'folded' ? [ 'folded' ] : [] ) );
+			if ( q.get( 'rtl' ) ) {
+				document.documentElement.dir = 'rtl';
+				document.body.classList.add( 'rtl' );
+			}
+		}, { once: true } );
+	} )();
+</script>
 </head>
 <body class="admin-bar">
 <div id="wpadminbar"></div>
-<div class="wrap"><div id="sigma-admin"><p>Loading…</p></div></div>
+<div id="adminmenuwrap"></div>
+<div id="wpcontent"><div id="wpbody-content"><div class="wrap"><div id="sigma-admin"><p>Loading…</p></div></div></div></div>
+<div id="wpfooter"></div>
 <script src="/dev/harness.js"></script>
 <script>
 	// What wp-admin's common.js does at DOM ready (wp-admin/js/common.js): move every div.notice that isn't
