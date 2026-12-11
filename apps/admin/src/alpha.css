@@ -2143,7 +2143,7 @@
 }
 
 .sigma-admin.sigma-admin .save-bar {
-  position: sticky;
+  position: fixed;
   bottom: 0;
   z-index: 40;
   background: var(--color-bg-surface);
@@ -2165,8 +2165,6 @@
 }
 
 .sigma-admin.sigma-admin .save-bar__actions {
-  margin-left: auto;
-  justify-content: end;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);

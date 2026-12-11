@@ -20,12 +20,32 @@
 	margin: 16px 20px 0;
 }
 
-/* Live preview: the save bar keeps its buttons clear of the corner where the preview chat box sits
-   (Preview.tsx sets --preview-clear-left / --preview-clear-right from the launcher's side and offset). */
+/* The save bar (§21.11) is fixed to the window's bottom edge, from the admin menu's right edge to the window's
+   right edge, so a short tab doesn't leave it mid-screen. --sb-menu follows wp-admin's own #wpcontent margin:
+   160px, 36px folded (body.folded, or body.auto-fold at 960px or less), 0 at 782px or less; RTL mirrors it.
+   The live preview: the buttons keep clear of the corner where the preview chat box sits (Preview.tsx sets
+   --preview-clear-left / --preview-clear-right from the launcher's side and its offset from the window edge,
+   so the part of it over the admin menu is subtracted). */
+.sigma-admin.sigma-admin { --sb-menu: 160px; }
+body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
+@media (max-width: 960px) { body.auto-fold .sigma-admin.sigma-admin { --sb-menu: 36px; } }
+@media (max-width: 782px) { :is(body, body.folded, body.auto-fold) .sigma-admin.sigma-admin { --sb-menu: 0px; } }
 .sigma-admin.sigma-admin .save-bar {
-	padding-left: max(var(--space-lg), var(--preview-clear-left, 0px));
+	left: var(--sb-menu);
+	right: 0;
+	padding-left: max(var(--space-lg), calc(var(--preview-clear-left, 0px) - var(--sb-menu)));
 	padding-right: max(var(--space-lg), var(--preview-clear-right, 0px));
 }
+.rtl .sigma-admin.sigma-admin .save-bar {
+	left: 0;
+	right: var(--sb-menu);
+	padding-left: max(var(--space-lg), var(--preview-clear-left, 0px));
+	padding-right: max(var(--space-lg), calc(var(--preview-clear-right, 0px) - var(--sb-menu)));
+}
+/* Room for the bar while it shows (SettingsScreen.tsx measures it): the last card and the notice end above it. */
+.sigma-admin.sigma-admin:has(.save-bar) { padding-bottom: var(--save-bar-height, 0px); }
+/* Everything on the left: [Save changes] [Discard], then the message, which wraps under the buttons on a phone. */
+.sigma-admin.sigma-admin .save-bar__message { min-width: 0; }
 
 /* The plugin icon next to the name in the top bar (assets/plugin-icon.svg, in the sprite). */
 .sigma-admin.sigma-admin .brand-mark {
@@ -164,7 +184,7 @@
 
 /* Phones: the table scrolls inside its card instead of widening the page. */
 @media (max-width: 782px) {
-	.sigma-admin.sigma-admin .knowledge-table-wrap {
+	.sigma-admin.sigma-admin :is(.knowledge-table-wrap, .team-table-wrap) {
 		overflow-x: auto;
 	}
 }
@@ -350,3 +370,4 @@ body:has(#sigma-admin .sigma-admin[data-theme="dark"]) #wpfooter,
 html[data-theme="dark"] body.wp-admin #wpfooter {
 	color: #a7aaad;
 }
+@media (max-width: 600px) { .sigma-admin.sigma-admin .save-bar__message { flex-basis: 100%; } }

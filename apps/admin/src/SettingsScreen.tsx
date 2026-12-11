@@ -176,24 +176,43 @@ export function SettingsScreen() {
 				</div>
 			</div>
 			{ dirty && (
-				<div className="save-bar">
+				<div className="save-bar" ref={ measureSaveBar }>
+					<div className="save-bar__actions">
+						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
+							{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
+						</button>
+						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
+							{ __( 'Discard', 'sigma' ) }
+						</button>
+					</div>
 					<span className="save-bar__message">
 						<Icon name="alert-circle" />
 						{ __( 'Unsaved changes', 'sigma' ) }
 					</span>
-					<div className="save-bar__actions">
-						<button className="button" type="button" disabled={ busy } onClick={ () => setDraft( {} ) }>
-							{ __( 'Discard', 'sigma' ) }
-						</button>
-						<button className="button button--primary" type="button" disabled={ busy } onClick={ () => void save() }>
-							{ busy ? __( 'Saving…', 'sigma' ) : __( 'Save changes', 'sigma' ) }
-						</button>
-					</div>
 				</div>
 			) }
 			{ saved && ! dirty && <Toast text={ saved } onDone={ clearSaved } /> }
 		</Shell>
 	);
+}
+
+/**
+ * The save bar is fixed to the window (§21.11): while it shows, `.sigma-admin` gets its height as
+ * `--save-bar-height` (styles.css pads the page by it), kept in step when it wraps on a narrow window.
+ */
+let saveBarObserver: ResizeObserver | null = null;
+function measureSaveBar( bar: HTMLDivElement | null ): void {
+	saveBarObserver?.disconnect();
+	saveBarObserver = null;
+	const app = document.querySelector< HTMLElement >( '.sigma-admin' );
+	if ( ! bar ) {
+		app?.style.removeProperty( '--save-bar-height' );
+		return;
+	}
+	const apply = () => app?.style.setProperty( '--save-bar-height', `${ Math.ceil( bar.getBoundingClientRect().height ) }px` );
+	apply();
+	saveBarObserver = new ResizeObserver( apply );
+	saveBarObserver.observe( bar );
 }
 
 interface TabProps {
@@ -1033,60 +1052,62 @@ function TeamGroup( { initial, s, set, onTeam }: { initial: TeamMember[]; s: Set
 			{ members.length === 0 ? (
 				<p className="setting__note">{ __( 'No one yet. Add Authors, Editors or Administrators below.', 'sigma' ) }</p>
 			) : (
-				<table className="table">
-					<thead>
-						<tr>
-							<th className="table__head-cell">
-								<span hidden>{ __( 'Order', 'sigma' ) }</span>
-							</th>
-							<th className="table__head-cell">{ __( 'Person', 'sigma' ) }</th>
-							<th className="table__head-cell">{ __( 'Role', 'sigma' ) }</th>
-							<th className="table__head-cell">{ __( 'Avatar', 'sigma' ) }</th>
-							<th className="table__head-cell">
-								<span hidden>{ __( 'Remove', 'sigma' ) }</span>
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{ members.map( ( m, i ) => (
-							<tr
-								key={ m.id }
-								className="table__row"
-								draggable
-								onDragStart={ () => setDragging( i ) }
-								onDragEnd={ () => setDragging( null ) }
-								onDragOver={ ( e ) => e.preventDefault() }
-								onDrop={ () => {
-									if ( dragging !== null ) {
-										move( dragging, i );
-									}
-									setDragging( null );
-								} }
-							>
-								<td className="table__cell" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Drag to reorder %s', 'sigma' ), m.name ) }>
-									<Icon name="grip-vertical" />
-								</td>
-								<td className="table__cell">
-									<span className="cluster">
-										<img className="avatar avatar--sm" src={ m.avatar } alt="" width={ 24 } height={ 24 } />
-										<span>
-											<strong>{ m.name }</strong> <span className="setting__note">{ /* translators: %s: chat name. */ sprintf( __( 'as “%s”', 'sigma' ), m.chat_name ) }</span>
-										</span>
-									</span>
-								</td>
-								<td className="table__cell table__cell--muted">{ m.role }</td>
-								<td className="table__cell">
-									<AvatarBadge m={ m } />
-								</td>
-								<td className="table__cell">
-									<button type="button" className="button button--link" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Remove %s', 'sigma' ), m.name ) } onClick={ () => update( members.filter( ( x ) => x.id !== m.id ) ) }>
-										{ __( 'Remove', 'sigma' ) }
-									</button>
-								</td>
+				<div className="team-table-wrap">
+					<table className="table">
+						<thead>
+							<tr>
+								<th className="table__head-cell">
+									<span hidden>{ __( 'Order', 'sigma' ) }</span>
+								</th>
+								<th className="table__head-cell">{ __( 'Person', 'sigma' ) }</th>
+								<th className="table__head-cell">{ __( 'Role', 'sigma' ) }</th>
+								<th className="table__head-cell">{ __( 'Avatar', 'sigma' ) }</th>
+								<th className="table__head-cell">
+									<span hidden>{ __( 'Remove', 'sigma' ) }</span>
+								</th>
 							</tr>
-						) ) }
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{ members.map( ( m, i ) => (
+								<tr
+									key={ m.id }
+									className="table__row"
+									draggable
+									onDragStart={ () => setDragging( i ) }
+									onDragEnd={ () => setDragging( null ) }
+									onDragOver={ ( e ) => e.preventDefault() }
+									onDrop={ () => {
+										if ( dragging !== null ) {
+											move( dragging, i );
+										}
+										setDragging( null );
+									} }
+								>
+									<td className="table__cell" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Drag to reorder %s', 'sigma' ), m.name ) }>
+										<Icon name="grip-vertical" />
+									</td>
+									<td className="table__cell">
+										<span className="cluster">
+											<img className="avatar avatar--sm" src={ m.avatar } alt="" width={ 24 } height={ 24 } />
+											<span>
+												<strong>{ m.name }</strong> <span className="setting__note">{ /* translators: %s: chat name. */ sprintf( __( 'as “%s”', 'sigma' ), m.chat_name ) }</span>
+											</span>
+										</span>
+									</td>
+									<td className="table__cell table__cell--muted">{ m.role }</td>
+									<td className="table__cell">
+										<AvatarBadge m={ m } />
+									</td>
+									<td className="table__cell">
+										<button type="button" className="button button--link" aria-label={ /* translators: %s: person's name. */ sprintf( __( 'Remove %s', 'sigma' ), m.name ) } onClick={ () => update( members.filter( ( x ) => x.id !== m.id ) ) }>
+											{ __( 'Remove', 'sigma' ) }
+										</button>
+									</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
+				</div>
 			) }
 			{ members.length > 0 && (
 				<div className="setting__inline">
