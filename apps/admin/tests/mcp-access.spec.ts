@@ -153,7 +153,7 @@ test( 'light and dark (the switcher, clicked): notes, hints and descriptions are
 		} );
 	for ( const look of [ 'light', 'dark' ] ) {
 		if ( look === 'dark' ) {
-			await page.getByRole( 'button', { name: 'Switch to dark look' } ).click();
+			await page.getByRole( 'switch', { name: 'Dark look' } ).click();
 			await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
 		}
 		await page.waitForTimeout( 1000 ); // let the colour transition finish before reading styles

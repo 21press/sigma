@@ -71,14 +71,16 @@ export function Shell( { children, topbar = true }: { children: ReactNode; topba
 						</span>
 					</h1>
 					<div className="plugin__topbar-actions">
-						{ /* Moon in light ("switch to dark"), sun in dark ("switch to light"): shown by CSS from data-theme,
-						     so the PHP frame (Admin_Page::skeleton) and the app agree on the first paint. */ }
-						<button className="plugin__theme-toggle" type="button" aria-label={ theme === 'dark' ? __( 'Switch to light look', 'sigma' ) : __( 'Switch to dark look', 'sigma' ) } onClick={ toggle }>
-							<span className="theme-toggle__icon theme-toggle__icon--moon">
-								<Icon name="moon" />
-							</span>
-							<span className="theme-toggle__icon theme-toggle__icon--sun">
+						{ /* A sliding switch (owner, 0.3.0): sun on the left, moon on the right, the thumb under the active one.
+						     The position comes from data-theme in CSS, so the PHP frame (Admin_Page::skeleton) and the app agree
+						     on the first paint. A native button: Space and Enter toggle it. */ }
+						<button className="plugin__theme-toggle" type="button" role="switch" aria-checked={ theme === 'dark' } aria-label={ __( 'Dark look', 'sigma' ) } onClick={ toggle }>
+							<span className="theme-toggle__thumb" aria-hidden="true" />
+							<span className="theme-toggle__icon theme-toggle__icon--sun" aria-hidden="true">
 								<Icon name="sun" />
+							</span>
+							<span className="theme-toggle__icon theme-toggle__icon--moon" aria-hidden="true">
+								<Icon name="moon" />
 							</span>
 						</button>
 					</div>

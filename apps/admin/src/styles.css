@@ -34,6 +34,10 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
    Sigma's bar stays pinned to the window, buttons on the left (§21.11, PR #14). */
 .sigma-admin.sigma-admin .save-bar {
 	position: fixed;
+	/* Owner, 0.3.0: one step more room above and below the buttons: 20 px on desktop, 16 px on a phone (plus the
+	   home-indicator inset). --save-bar-height is measured, so the page's spacer grows with it. */
+	padding-top: calc(var(--space-unit) * 5);
+	padding-bottom: calc(var(--space-unit) * 5);
 	left: var(--sb-menu);
 	right: 0;
 	padding-left: max(var(--space-lg), calc(var(--preview-clear-left, 0px) - var(--sb-menu)));
@@ -44,6 +48,12 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 	right: var(--sb-menu);
 	padding-left: max(var(--space-lg), var(--preview-clear-left, 0px));
 	padding-right: max(var(--space-lg), calc(var(--preview-clear-right, 0px) - var(--sb-menu)));
+}
+@media (max-width: 782px) {
+	.sigma-admin.sigma-admin .save-bar {
+		padding-top: var(--space-md);
+		padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom, 0px));
+	}
 }
 /* Room for the bar while it shows (SettingsScreen.tsx measures it): the last card and the notice end above it. */
 .sigma-admin.sigma-admin:has(.save-bar) { padding-bottom: var(--save-bar-height, 0px); }
@@ -308,40 +318,69 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 	margin-bottom: -1px;
 }
 
-/* Light/dark switcher (owner, 0.2.5): the moon shows in light ("switch to dark"), the sun in dark ("switch to
-   light"), chosen by data-theme so the PHP frame and the app agree on the first paint. A short cross-fade and turn
-   between them; while switching (data-theme-switching, set for 300 ms by the app) the page's colours ease over.
-   Nothing moves with reduced motion. */
+/* Light/dark switch (owner, 0.3.0): a pill with the sun and the moon side by side; a round thumb slides under the
+   active one (left = light, right = dark). Its position comes from data-theme, so the PHP frame and the app agree on
+   the first paint. Alpha tokens only. While switching (data-theme-switching, set for 300 ms by the app) the page's
+   colours ease over; with reduced motion nothing slides or fades. */
+.sigma-admin.sigma-admin .plugin__theme-toggle {
+	position: relative;
+	direction: ltr; /* the sun stays on the left in RTL too: left = light */
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: center;
+	box-sizing: border-box;
+	width: 56px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-full);
+	background: var(--color-bg-subtle);
+	color: var(--color-text-secondary);
+	cursor: pointer;
+}
+
+.sigma-admin.sigma-admin .plugin__theme-toggle:hover { background: var(--color-bg-muted); }
+.sigma-admin.sigma-admin .plugin__theme-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.sigma-admin.sigma-admin .theme-toggle__thumb {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	box-sizing: border-box;
+	width: 22px;
+	height: 22px;
+	border: 1px solid var(--color-border-default);
+	border-radius: var(--radius-full);
+	background: var(--color-bg-surface);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__thumb { transform: translateX(28px); }
+
 .sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon {
-	grid-area: 1 / 1;
+	position: relative; /* above the thumb */
 	display: grid;
 	place-items: center;
+	color: var(--color-text-secondary);
 }
 
-.sigma-admin.sigma-admin .theme-toggle__icon--sun,
-.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__icon--moon {
-	opacity: 0;
-	transform: rotate(-90deg) scale(0.6);
-}
-
-.sigma-admin.sigma-admin[data-theme="dark"] .theme-toggle__icon--sun {
-	opacity: 1;
-	transform: none;
-}
+/* The active icon in full text colour (the other stays secondary): the sun in light, the moon in dark. */
+.sigma-admin.sigma-admin:not([data-theme="dark"]) .plugin__theme-toggle > .theme-toggle__icon--sun,
+.sigma-admin.sigma-admin[data-theme="dark"] .plugin__theme-toggle > .theme-toggle__icon--moon { color: var(--color-text-primary); }
 
 @media (prefers-reduced-motion: no-preference) {
-	.sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon {
-		transition: opacity 180ms ease, transform 180ms ease;
-	}
+	.sigma-admin.sigma-admin .theme-toggle__thumb { transition: transform 200ms ease-out; }
+	.sigma-admin.sigma-admin .plugin__theme-toggle > .theme-toggle__icon { transition: color 200ms ease-out; }
+	.sigma-admin.sigma-admin .plugin__theme-toggle { transition: background-color 150ms ease; }
 
 	.sigma-admin.sigma-admin[data-theme-switching],
-	.sigma-admin.sigma-admin[data-theme-switching] *:not(.theme-toggle__icon) {
+	.sigma-admin.sigma-admin[data-theme-switching] *:not(.theme-toggle__icon, .theme-toggle__thumb) {
 		transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, fill 200ms ease, stroke 200ms ease, box-shadow 200ms ease !important;
 	}
 
 	/* Inside a disclosure (MCP Access categories, System rules), Firefox can leave the fade stuck at its start
 	   (light text on the dark page) until a reload: there the colours switch at once. */
-	.sigma-admin.sigma-admin[data-theme-switching] details *:not(.theme-toggle__icon) {
+	.sigma-admin.sigma-admin[data-theme-switching] details *:not(.theme-toggle__icon, .theme-toggle__thumb) {
 		transition: none !important;
 	}
 }

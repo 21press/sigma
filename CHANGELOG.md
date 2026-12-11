@@ -28,6 +28,7 @@
 
 **Admin look**
 - The admin uses the Alpha UI kit `ca3701f` (was `3adbf95`): greys that match the Delta theme's admin, and a neutral dark mode instead of a blue-grey one. The save bar stays pinned to the bottom of the window with its buttons on the left.
+- The light/dark switch in the header is now a sliding switch with the sun and the moon (a screen-reader switch named "Dark look"), and the settings save bar has more room above and below its buttons.
 
 **Fixes**
 - Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.

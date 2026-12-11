@@ -1,59 +1,107 @@
-// Light/dark switcher (owner, 0.2.5): moon in light ("Switch to dark look"), sun in dark ("Switch to light look"),
-// swapped at once on click, kept after a reload; a short icon cross-fade and colour ease while switching, none with
-// reduced motion. The PHP frame draws the same icons from data-theme (tested in Admin_Loading_Test).
+// Light/dark switch (owner, 0.3.0): a pill-shaped role="switch" named "Dark look", sun on the left and moon on the
+// right, a thumb that slides under the active icon (about 200 ms), none of it with reduced motion; kept after a reload.
+// The page's colours ease while switching. The PHP frame draws the same switch from data-theme (Admin_Loading_Test).
 import { expect, test, type Page } from '@playwright/test';
 
-const toggle = ( p: Page ) => p.locator( '.plugin__theme-toggle' );
-const shown = ( p: Page, icon: 'moon' | 'sun' ) => p.locator( `.theme-toggle__icon--${ icon }` ).evaluate( ( el ) => getComputedStyle( el ).opacity );
+const toggle = ( p: Page ) => p.getByRole( 'switch', { name: 'Dark look' } );
+/** Where the thumb sits in the switch: 'left' (light) or 'right' (dark), from its centre. */
+const thumbSide = ( p: Page ) =>
+	p.locator( '.plugin__theme-toggle' ).evaluate( ( el ) => {
+		const b = el.getBoundingClientRect();
+		const t = el.querySelector( '.theme-toggle__thumb' )!.getBoundingClientRect();
+		return t.left + t.width / 2 < b.left + b.width / 2 ? 'left' : 'right';
+	} );
+const iconColour = ( p: Page, icon: 'moon' | 'sun' ) => p.locator( `.theme-toggle__icon--${ icon }` ).evaluate( ( el ) => getComputedStyle( el ).color );
+const tokenColour = ( p: Page, token: string ) =>
+	p.locator( '.sigma-admin' ).first().evaluate( ( el, t ) => {
+		const probe = document.createElement( 'span' );
+		probe.style.color = `var(${ t })`;
+		el.appendChild( probe );
+		const c = getComputedStyle( probe ).color;
+		probe.remove();
+		return c;
+	}, token );
 
-test( 'click switches the icon and the label both ways; a reload keeps the look and its icon @mobile', async ( { page } ) => {
+test( 'a switch named "Dark look": click toggles aria-checked, data-theme and the thumb; a reload keeps it @mobile', async ( { page } ) => {
 	await page.goto( '/?screen=knowledge' );
-	await expect( toggle( page ) ).toHaveAccessibleName( 'Switch to dark look' );
-	await expect.poll( () => shown( page, 'moon' ) ).toBe( '1' );
-	await expect.poll( () => shown( page, 'sun' ) ).toBe( '0' );
+	const sw = toggle( page );
+	await expect( sw ).toHaveAttribute( 'aria-checked', 'false' );
+	await expect( page.locator( 'html' ) ).toHaveAttribute( 'data-theme', 'light' );
+	expect( await thumbSide( page ) ).toBe( 'left' );
+	// The size: a pill about 56 × 28, at least 24 px tall to hit.
+	const box = ( await sw.boundingBox() )!;
+	expect( Math.round( box.width ) ).toBe( 56 );
+	expect( Math.round( box.height ) ).toBe( 28 );
+	// The icons are decoration: the switch's name is its only label.
+	await expect( page.locator( '.plugin__theme-toggle .theme-toggle__icon[aria-hidden="true"]' ) ).toHaveCount( 2 );
 
-	await toggle( page ).click();
+	await sw.click();
+	await expect( sw ).toHaveAttribute( 'aria-checked', 'true' );
 	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect( toggle( page ) ).toHaveAccessibleName( 'Switch to light look' );
-	await expect.poll( () => shown( page, 'sun' ) ).toBe( '1' );
-	await expect.poll( () => shown( page, 'moon' ) ).toBe( '0' );
+	await expect( page.locator( 'html' ) ).toHaveAttribute( 'data-theme', 'dark' );
+	await expect.poll( () => thumbSide( page ) ).toBe( 'right' );
+	// The active icon is full text colour, the other one secondary.
+	const [ on, off ] = [ await tokenColour( page, '--color-text-primary' ), await tokenColour( page, '--color-text-secondary' ) ];
+	await expect.poll( () => iconColour( page, 'moon' ) ).toBe( on );
+	await expect.poll( () => iconColour( page, 'sun' ) ).toBe( off );
 
 	await page.reload();
-	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect( toggle( page ) ).toHaveAccessibleName( 'Switch to light look' );
-	expect( await shown( page, 'sun' ) ).toBe( '1' ); // right at once, no animation on load
+	await expect( toggle( page ) ).toHaveAttribute( 'aria-checked', 'true' );
+	expect( await thumbSide( page ) ).toBe( 'right' ); // right at once, no slide on load
 
 	await toggle( page ).click();
+	await expect( toggle( page ) ).toHaveAttribute( 'aria-checked', 'false' );
 	await expect( page.locator( '.sigma-admin[data-theme="light"]' ) ).toBeVisible();
-	await expect( toggle( page ) ).toHaveAccessibleName( 'Switch to dark look' );
-	await expect.poll( () => shown( page, 'moon' ) ).toBe( '1' );
+	await expect.poll( () => thumbSide( page ) ).toBe( 'left' );
+	const primary = await tokenColour( page, '--color-text-primary' );
+	await expect.poll( () => iconColour( page, 'sun' ) ).toBe( primary ); // after its 200 ms fade
 } );
 
-test( 'the switch eases: an icon cross-fade and a colour transition while switching, nothing on load', async ( { page } ) => {
+test( 'Space and Enter toggle it; keyboard focus shows the kit\'s focus ring', async ( { page } ) => {
+	await page.goto( '/?screen=knowledge' );
+	const sw = toggle( page );
+	await sw.focus();
+	await page.keyboard.press( 'Space' );
+	await expect( sw ).toHaveAttribute( 'aria-checked', 'true' );
+	await page.keyboard.press( 'Enter' );
+	await expect( sw ).toHaveAttribute( 'aria-checked', 'false' );
+	// Focused and used from the keyboard (:focus-visible): a 2 px outline in the kit's focus colour. (Tab isn't used:
+	// WebKit's Tab skips buttons unless the system setting says otherwise.)
+	await expect( sw ).toBeFocused();
+	const ring = await sw.evaluate( ( el ) => ( { style: getComputedStyle( el ).outlineStyle, width: getComputedStyle( el ).outlineWidth, color: getComputedStyle( el ).outlineColor } ) );
+	expect( ring.style ).toBe( 'solid' );
+	expect( ring.width ).toBe( '2px' );
+	expect( ring.color ).toBe( await tokenColour( page, '--color-focus' ) );
+} );
+
+test( 'the thumb slides (about 200 ms ease-out) and the page colours ease while switching, nothing on load', async ( { page } ) => {
 	await page.goto( '/?screen=knowledge' );
 	await expect( page.locator( '.list-table__primary' ).first() ).toBeVisible();
 	const card = page.locator( 'section.card' ).first();
 	const none = ( d: string ) => d.split( ',' ).every( ( x ) => parseFloat( x ) < 0.01 );
 	expect( none( await card.evaluate( ( el ) => getComputedStyle( el ).transitionDuration ) ) ).toBe( true ); // no ease at load
-	expect( await page.locator( '.theme-toggle__icon--sun' ).evaluate( ( el ) => getComputedStyle( el ).transitionDuration ) ).toContain( '0.18s' );
+	const thumb = page.locator( '.theme-toggle__thumb' );
+	expect( await thumb.evaluate( ( el ) => getComputedStyle( el ).transitionDuration ) ).toBe( '0.2s' );
+	expect( await thumb.evaluate( ( el ) => getComputedStyle( el ).transitionTimingFunction ) ).toBe( 'ease-out' );
 	await toggle( page ).click();
+	// While the page colours ease, the thumb keeps its slide (the switching rule leaves it alone).
 	expect( await card.evaluate( ( el ) => getComputedStyle( el ).transitionDuration ) ).toContain( '0.2s' );
+	expect( await thumb.evaluate( ( el ) => getComputedStyle( el ).transitionProperty ) ).toBe( 'transform' );
 	await expect.poll( async () => none( await card.evaluate( ( el ) => getComputedStyle( el ).transitionDuration ) ) ).toBe( true ); // gone after the switch
 } );
 
-test( 'reduced motion: no transition at all @mobile', async ( { page } ) => {
+test( 'reduced motion: no slide, no fade, no colour ease; it switches at once @mobile', async ( { page } ) => {
 	await page.emulateMedia( { reducedMotion: 'reduce' } );
 	await page.goto( '/?screen=knowledge' );
 	await expect( page.locator( '.list-table__primary' ).first() ).toBeVisible();
-	const durations = () => page.evaluate( () => [ '.theme-toggle__icon--sun', '.theme-toggle__icon--moon', 'section.card', '.sigma-admin' ].map( ( s ) => getComputedStyle( document.querySelector( s )! ).transitionDuration ) );
+	const durations = () => page.evaluate( () => [ '.theme-toggle__thumb', '.theme-toggle__icon--sun', '.theme-toggle__icon--moon', '.plugin__theme-toggle', 'section.card', '.sigma-admin' ].map( ( s ) => getComputedStyle( document.querySelector( s )! ).transitionDuration ) );
 	// Alpha's own reduced-motion rule uses 0.01ms (reported as 1e-05s): anything under 10 ms counts as none.
 	const still = ( ds: string[] ) => ds.every( ( d ) => d.split( ',' ).every( ( x ) => parseFloat( x ) < 0.01 ) );
 	expect( still( await durations() ), JSON.stringify( await durations() ) ).toBe( true );
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
 	expect( still( await durations() ), JSON.stringify( await durations() ) ).toBe( true );
-	// At once: Alpha's reduced-motion rule leaves a 0.01 ms transition, so allow a frame or two.
-	await expect.poll( () => shown( page, 'sun' ), { timeout: 100, intervals: [ 16 ] } ).toBe( '1' );
+	await expect.poll( () => thumbSide( page ), { timeout: 100, intervals: [ 16 ] } ).toBe( 'right' );
 } );
 
 test( 'a short screen: the open live preview stops below Sigma\'s header, so the switcher stays clickable', async ( { page } ) => {
@@ -71,7 +119,7 @@ test( 'a short screen: the open live preview stops below Sigma\'s header, so the
 // ARCH (live report): read what the user sees. Three real clicks from each start state; after each, wait 1 s of real
 // rendering, then the computed opacity of the moon and sun matches the look: moon in light, sun in dark.
 for ( const start of [ 'light', 'dark' ] as const ) {
-	test( `three clicks from ${ start }: after each, the icon on screen matches the look (computed opacity) @mobile`, async ( { page } ) => {
+	test( `three clicks from ${ start }: after each, the thumb and aria-checked match the look @mobile`, async ( { page } ) => {
 		await page.addInitScript( ( s ) => {
 			if ( ! sessionStorage.getItem( 'seeded' ) ) {
 				localStorage.setItem( 'sigma-admin-theme', s === 'dark' ? 'dark' : '' );
@@ -87,13 +135,12 @@ for ( const start of [ 'light', 'dark' ] as const ) {
 				look = look === 'dark' ? 'light' : 'dark';
 			}
 			await page.waitForTimeout( 1000 );
-			const s = await page.evaluate( () => ( {
-				theme: document.querySelector( '#sigma-admin > .sigma-admin' )!.getAttribute( 'data-theme' ),
-				label: document.querySelector( '.plugin__theme-toggle' )!.getAttribute( 'aria-label' ),
-				moon: getComputedStyle( document.querySelector( '.theme-toggle__icon--moon' )! ).opacity,
-				sun: getComputedStyle( document.querySelector( '.theme-toggle__icon--sun' )! ).opacity,
-			} ) );
-			const want = look === 'dark' ? { theme: 'dark', label: 'Switch to light look', moon: '0', sun: '1' } : { theme: 'light', label: 'Switch to dark look', moon: '1', sun: '0' };
+			const s = {
+				theme: await page.locator( '#sigma-admin > .sigma-admin' ).getAttribute( 'data-theme' ),
+				checked: await toggle( page ).getAttribute( 'aria-checked' ),
+				thumb: await thumbSide( page ),
+			};
+			const want = look === 'dark' ? { theme: 'dark', checked: 'true', thumb: 'right' } : { theme: 'light', checked: 'false', thumb: 'left' };
 			expect( s, `after ${ click } click(s) from ${ start }` ).toEqual( want );
 		}
 	} );
@@ -102,7 +149,7 @@ for ( const start of [ 'light', 'dark' ] as const ) {
 test( 'dark mode covers the whole page: under a short screen and below the last card it is dark, not wp-admin\'s light page', async ( { page } ) => {
 	await page.setViewportSize( { width: 1280, height: 1400 } );
 	await page.goto( '/?screen=conversations' );
-	await expect( toggle( page ) ).toHaveAccessibleName( 'Switch to dark look' );
+	await expect( toggle( page ) ).toHaveAttribute( 'aria-checked', 'false' );
 	const bodyBg = () => page.evaluate( () => getComputedStyle( document.body ).backgroundColor );
 	const appBg = () => page.locator( '.sigma-admin' ).first().evaluate( ( el ) => getComputedStyle( el ).backgroundColor );
 	const light = await bodyBg();
