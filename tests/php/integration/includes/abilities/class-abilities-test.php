@@ -33,6 +33,7 @@ final class Abilities_Test extends Integration_Test_Case {
 		'openai_key'       => 'sk-oa-LEAKCHECK-openai-2222',
 		'turnstile_secret' => 'LEAKCHECK-turnstile-3333',
 		'smtp_password'    => 'LEAKCHECK-smtp-4444',
+		'provider_key'     => 'sk-or-LEAKCHECK-provider-5555',
 	);
 
 	public function set_up(): void {
@@ -47,6 +48,9 @@ final class Abilities_Test extends Integration_Test_Case {
 				}
 				if ( str_contains( $url, 'cloudflare.com/ips-v6' ) ) {
 					return self::text( "2400:cb00::/32\n" );
+				}
+				if ( str_ends_with( $url, '/v1/models' ) ) {
+					return self::json( 200, array( 'data' => array( array( 'id' => 'llama-4' ) ) ) );
 				}
 				return new \WP_Error( 'http_blocked', 'No network in tests.' );
 			}
@@ -181,6 +185,25 @@ final class Abilities_Test extends Integration_Test_Case {
 				return array( 'email' => 'visitor@example.org' );
 			case 'sigma/get-usage':
 				return array( 'period' => 'month' );
+			case 'sigma/update-provider':
+				return array(
+					'id'  => 'openrouter',
+					'key' => self::SECRETS['provider_key'],
+				);
+			case 'sigma/add-custom-provider':
+				return array(
+					'name'     => 'Gateway ' . wp_generate_password( 6, false ),
+					'base_url' => 'https://llm.example.com/v1',
+					'key'      => self::SECRETS['provider_key'],
+				);
+			case 'sigma/remove-provider':
+				return array( 'id' => (string) \TwentyOnePress\Sigma\AI\Providers::add_custom( 'Old ' . wp_generate_password( 6, false ), 'https://old.example.com/v1' ) );
+			case 'sigma/test-provider':
+				return array( 'id' => 'anthropic' );
+			case 'sigma/refresh-provider-models':
+				return array( 'id' => 'ollama' );
+			case 'sigma/list-models':
+				return array( 'provider' => 'anthropic' );
 			default:
 				return array();
 		}
@@ -204,7 +227,7 @@ final class Abilities_Test extends Integration_Test_Case {
 	}
 
 	public function test_every_ability_runs_for_an_admin_through_core_rest_and_matches_its_output_schema(): void {
-		$this->assertCount( 34, Abilities::definitions() );
+		$this->assertCount( 40, Abilities::definitions() );
 		foreach ( array_keys( Abilities::definitions() ) as $name ) {
 			$this->assertTrue( wp_has_ability( $name ), "{$name} is registered" );
 			self::clear_counters( 'rl:' );
@@ -285,7 +308,7 @@ final class Abilities_Test extends Integration_Test_Case {
 		);
 		$scanned = 0;
 		foreach ( Abilities::definitions() as $name => $definition ) {
-			if ( empty( $definition['annotations']['readonly'] ) && ! in_array( $name, array( 'sigma/update-settings', 'sigma/reset-settings', 'sigma/set-secret', 'sigma/send-test-email', 'sigma/test-turnstile' ), true ) ) {
+			if ( empty( $definition['annotations']['readonly'] ) && ! in_array( $name, array( 'sigma/update-settings', 'sigma/reset-settings', 'sigma/set-secret', 'sigma/send-test-email', 'sigma/test-turnstile', 'sigma/update-provider', 'sigma/add-custom-provider', 'sigma/test-provider', 'sigma/refresh-provider-models' ), true ) ) {
 				continue;
 			}
 			$input = 'sigma/set-secret' === $name ? array(
@@ -352,7 +375,7 @@ final class Abilities_Test extends Integration_Test_Case {
 		$view = $this->run_ability( 'sigma/get-settings' )->get_data()['settings'];
 		$this->assertSame( 'left', $view['chat_box']['position'] );
 		$this->assertSame( array( 'set', 'source' ), array_keys( $view['ai']['anthropic_key'] ) );
-		$this->assertTrue( $view['advanced']['abilities_enabled'] );
+		$this->assertTrue( $view['mcp']['abilities_enabled'] );
 	}
 
 	public function test_set_secret_sets_and_clears_and_returns_only_the_status(): void {
@@ -400,7 +423,7 @@ final class Abilities_Test extends Integration_Test_Case {
 		$this->assertSame(
 			array(
 				'enabled' => true,
-				'count'   => 34,
+				'count'   => 40,
 				'forced'  => null,
 			),
 			$status
@@ -415,7 +438,7 @@ final class Abilities_Test extends Integration_Test_Case {
 		}
 		$this->assertSame( 404, $this->run_ability( 'sigma/get-overview' )->get_status() );
 		$off = $this->rest( 'POST', '/admin/settings', array( 'abilities_enabled' => false ) )->get_data()['abilities'];
-		$this->assertSame( array( false, 34 ), array( $off['enabled'], $off['count'] ), 'the count stays meaningful while off' );
+		$this->assertSame( array( false, 40 ), array( $off['enabled'], $off['count'] ), 'the count stays meaningful while off' );
 
 		$this->reregister( true );
 		$this->assertTrue( wp_has_ability( 'sigma/get-overview' ) );

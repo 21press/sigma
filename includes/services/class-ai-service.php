@@ -27,18 +27,34 @@ final class Ai_Service {
 	public const QUESTION_MAX = 2000;
 
 	/**
-	 * Providers and models, with the chosen ones.
+	 * Providers and their models, with the agent's provider and model (§21.5): every provider, or one.
+	 * `configured` says whether the agent can pick it; `model` is the agent's model for it.
 	 *
-	 * @return array<string, mixed>
+	 * @param string $id One provider id, or '' for all.
+	 * @return array<string, mixed>|\WP_Error
 	 */
-	public static function models(): array {
+	public static function models( string $id = '' ) {
+		$ids = Providers::ids();
+		if ( Settings::provider_allowed( 'mock' ) ) {
+			$ids[] = 'mock';
+		}
+		if ( '' !== $id ) {
+			if ( ! in_array( $id, $ids, true ) ) {
+				return Providers::unknown();
+			}
+			$ids = array( $id );
+		}
 		$providers = array();
-		foreach ( Settings::PROVIDERS as $provider ) {
+		foreach ( $ids as $provider ) {
 			$providers[] = array(
-				'id'      => $provider,
-				'allowed' => Settings::provider_allowed( $provider ),
-				'model'   => Settings::model( $provider ),
-				'models'  => Settings::models()[ $provider ] ?? array(),
+				'id'         => $provider,
+				'label'      => Providers::label( $provider ),
+				'configured' => Providers::configured( $provider ),
+				'model'      => Settings::model( $provider ),
+				'models'     => 'mock' === $provider ? array() : array_map(
+					static fn( array $m ): array => array_intersect_key( $m, array_flip( array( 'id', 'label', 'default' ) ) ),
+					Providers_Service::models( $provider )
+				),
 			);
 		}
 		$choice = Providers::choice();
@@ -88,7 +104,7 @@ final class Ai_Service {
 	/**
 	 * Whether the AI can answer now, without calling it (no tokens).
 	 *
-	 * @return array{ready: bool, ai_status: string, provider: string, model: string, key: array{set: bool, source: string}}
+	 * @return array{ready: bool, ai_status: string, provider: string, provider_label: string, model: string, key: array{set: bool, source: string}}
 	 */
 	public static function status(): array {
 		$choice = Providers::choice(); // §21.5: the agent's provider.
@@ -98,12 +114,13 @@ final class Ai_Service {
 			'source' => 'none',
 		);
 		return array(
-			'ready'     => '' === $reason,
-			'ai_status' => $reason,
-			'provider'  => $choice['provider'],
-			'model'     => $choice['model'],
+			'ready'          => '' === $reason,
+			'ai_status'      => $reason,
+			'provider'       => $choice['provider'],
+			'provider_label' => '' !== $choice['provider'] ? Providers::label( $choice['provider'] ) : '',
+			'model'          => $choice['model'],
 			// The mock provider needs no key: not set, and `ready` says it can answer. Never the last 4 here.
-			'key'       => array(
+			'key'            => array(
 				'set'    => (bool) $key['set'],
 				'source' => (string) $key['source'],
 			),

@@ -33,6 +33,7 @@ final class Abilities {
 		Overview_Abilities::class,
 		Settings_Abilities::class,
 		Ai_Abilities::class,
+		Provider_Abilities::class,
 		Knowledge_Abilities::class,
 		Conversation_Abilities::class,
 		Mail_Abilities::class,
@@ -88,6 +89,63 @@ final class Abilities {
 	}
 
 	/**
+	 * The MCP Access page's list (§21.10): every ability by category, with its read-only and destructive
+	 * flags, whether access is on, and which MCP layer this site has. Read from definitions(), not the
+	 * WordPress registry, so the list shows while access is off. No input schemas: the response stays small.
+	 *
+	 * @return array{enabled: bool, forced: bool|null, count: int, mcp: array{delta: bool, adapter: bool}, categories: list<array<string, mixed>>}
+	 */
+	public static function catalogue(): array {
+		$by = array();
+		foreach ( self::definitions() as $name => $definition ) {
+			$annotations                              = $definition['annotations'] + array(
+				'readonly'    => false,
+				'destructive' => false,
+			);
+			$by[ (string) $definition['category'] ][] = array(
+				'name'        => $name,
+				'label'       => (string) $definition['label'],
+				'description' => (string) $definition['description'],
+				'readonly'    => (bool) $annotations['readonly'],
+				'destructive' => (bool) $annotations['destructive'],
+			);
+		}
+		$categories = array();
+		foreach ( self::categories() as $slug => $category ) {
+			$categories[] = array(
+				'slug'        => $slug,
+				'label'       => $category['label'],
+				'description' => $category['description'],
+				'abilities'   => $by[ $slug ] ?? array(),
+			);
+		}
+		/**
+		 * Filters which MCP layers Sigma reports as active on the MCP Access page.
+		 *
+		 * @since 0.3.0
+		 *
+		 * @param array{delta: bool, adapter: bool} $mcp delta: the Delta theme (its gateway); adapter: the MCP Adapter plugin.
+		 */
+		$mcp = (array) \TwentyOnePress\Sigma\Hooks::filter(
+			'mcp_layers',
+			array(
+				'delta'   => defined( 'P21_DELTA_VERSION' ),
+				'adapter' => class_exists( '\WP\MCP\Core\McpAdapter' ),
+			)
+		);
+		return array(
+			'enabled'    => self::enabled(),
+			'forced'     => self::forced(),
+			'count'      => count( self::definitions() ),
+			'mcp'        => array(
+				'delta'   => ! empty( $mcp['delta'] ),
+				'adapter' => ! empty( $mcp['adapter'] ),
+			),
+			'categories' => $categories,
+		);
+	}
+
+	/**
 	 * The categories (§20.2).
 	 *
 	 * @return array<string, array{label: string, description: string}>
@@ -96,7 +154,7 @@ final class Abilities {
 		$labels = array(
 			'overview'      => array( __( 'Sigma: overview', 'sigma' ), __( 'Start here: the state of the Sigma help desk and what an agent can do.', 'sigma' ) ),
 			'settings'      => array( __( 'Sigma: settings', 'sigma' ), __( 'Read and change every Sigma setting; set write-only secrets.', 'sigma' ) ),
-			'ai'            => array( __( 'Sigma: AI agent', 'sigma' ), __( 'Models, instructions, status and a preview of the AI help desk.', 'sigma' ) ),
+			'ai'            => array( __( 'Sigma: AI agent', 'sigma' ), __( 'API providers, models, instructions, status and a preview of the AI help desk.', 'sigma' ) ),
 			'knowledge'     => array( __( 'Sigma: knowledge base', 'sigma' ), __( 'Knowledge entries the AI answers from, and the corpus of docs.', 'sigma' ) ),
 			'conversations' => array( __( 'Sigma: conversations', 'sigma' ), __( 'Visitor conversations: read, find by email, retry handoff emails, delete.', 'sigma' ) ),
 			'mail'          => array( __( 'Sigma: mail', 'sigma' ), __( 'Check the mail connection and send a test email to the support address.', 'sigma' ) ),
@@ -229,7 +287,7 @@ final class Abilities {
 		return static function ( $input = null ) use ( $name, $callback ) {
 			$input  = is_array( $input ) ? $input : array();
 			$result = $callback( $input );
-			$logged = $input;
+			$logged = self::redact( $input );
 			if ( array_key_exists( 'value', $logged ) && self::NS . '/set-secret' === $name ) {
 				$logged['value'] = '[redacted]';
 			}
@@ -246,6 +304,23 @@ final class Abilities {
 			do_action( 'sigma_ability_executed', $name, $logged, $result, get_current_user_id() );
 			return $result;
 		};
+	}
+
+	/**
+	 * The input with every `key` (an API key, at any depth) replaced by "[redacted]" (§21.5).
+	 *
+	 * @param array<mixed> $input Input.
+	 * @return array<mixed>
+	 */
+	public static function redact( array $input ): array {
+		foreach ( $input as $field => $value ) {
+			if ( 'key' === $field && null !== $value && '' !== $value ) {
+				$input[ $field ] = '[redacted]';
+			} elseif ( is_array( $value ) ) {
+				$input[ $field ] = self::redact( $value );
+			}
+		}
+		return $input;
 	}
 
 	/**
@@ -379,7 +454,7 @@ final class Abilities {
 		return self::object(
 			array(
 				'set'    => self::boolean( __( 'Whether the secret is set.', 'sigma' ) ),
-				'source' => self::string( __( 'Where it comes from.', 'sigma' ), array( 'enum' => array( 'none', 'settings', 'constant', 'unreadable' ) ) ),
+				'source' => self::string( __( 'Where it comes from.', 'sigma' ), array( 'enum' => array( 'none', 'settings', 'constant', 'connectors', 'filter', 'unreadable' ) ) ),
 			),
 			array( 'set', 'source' )
 		);

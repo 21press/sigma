@@ -795,6 +795,346 @@ final class Providers {
 		return array( 'removed' => true );
 	}
 
+	/* ----------------------------------------------------- connections, custom */
+
+	/**
+	 * Save an OpenAI-compatible provider's connection and/or key. A changed host never gets the stored
+	 * key: it is cleared unless a new key comes with the change (§21.5).
+	 *
+	 * @param string               $id     Id.
+	 * @param array<string, mixed> $fields base_url, api_version, deployment, test_model, name; key (a new key; absent: unchanged).
+	 * @return true|\WP_Error
+	 */
+	public static function save( string $id, array $fields ) {
+		if ( ! self::is_compat( $id ) ) {
+			return self::unknown();
+		}
+		$item  = self::item( $id );
+		$input = array_intersect_key( $fields, array_flip( array( 'base_url', 'api_version', 'deployment', 'test_model' ) ) );
+		if ( ! self::base_url_editable( $id ) ) {
+			unset( $input['base_url'] );
+		}
+		if ( 'azure' !== self::preset_of( $id ) ) {
+			unset( $input['api_version'], $input['deployment'] );
+		}
+		$clean = self::clean_connection( array_map( 'strval', $input ) );
+		if ( is_wp_error( $clean ) ) {
+			return $clean;
+		}
+		$was = self::host( $id );
+		foreach ( $clean as $field => $value ) {
+			$item[ $field ] = $value;
+		}
+		if ( array_key_exists( 'name', $fields ) && 'custom' === self::preset_of( $id ) ) {
+			$name = self::clean_name( (string) $fields['name'], $id );
+			if ( is_wp_error( $name ) ) {
+				return $name;
+			}
+			$item['name'] = $name;
+		}
+		$key = $fields['key'] ?? null;
+		if ( is_string( $key ) && '' !== trim( $key ) ) {
+			$enc = self::encrypt_key( $key );
+			if ( is_wp_error( $enc ) ) {
+				return $enc;
+			}
+			$item['key_enc']   = $enc[0];
+			$item['key_last4'] = $enc[1];
+		} elseif ( self::url_host( self::base_url_with( $id, $item['base_url'] ) ) !== $was ) {
+			$item['key_enc']   = '';
+			$item['key_last4'] = '';
+		}
+		self::write( array( $id => $item ) );
+		return true;
+	}
+
+	/**
+	 * Add a custom (OpenAI-compatible) provider. Its id is never reused, even after a delete.
+	 *
+	 * @param string $name     The admin's name for it (unique, case-insensitive).
+	 * @param string $base_url Its base URL.
+	 * @param string $key      Its key, or ''.
+	 * @return string|\WP_Error The new id.
+	 */
+	public static function add_custom( string $name, string $base_url, string $key = '' ) {
+		if ( count( self::custom_ids() ) >= self::CUSTOM_MAX ) {
+			/* translators: %d: most custom providers. */
+			return self::invalid( 'name', sprintf( __( 'A site can have up to %d custom providers. Remove one first.', 'sigma' ), self::CUSTOM_MAX ) );
+		}
+		$name = self::clean_name( $name, '' );
+		if ( is_wp_error( $name ) ) {
+			return $name;
+		}
+		$url = self::clean_connection( array( 'base_url' => $base_url ) );
+		if ( is_wp_error( $url ) ) {
+			return $url;
+		}
+		if ( '' === $url['base_url'] ) {
+			return self::invalid( 'base_url', __( 'Enter the service\'s base URL.', 'sigma' ) );
+		}
+		$enc = self::encrypt_key( $key );
+		if ( is_wp_error( $enc ) ) {
+			return $enc;
+		}
+		$store                 = self::store() ?? self::base_store();
+		$n                     = max( 1, (int) ( $store['next_custom'] ?? 1 ) );
+		$id                    = 'custom-' . $n;
+		$store['next_custom']  = $n + 1;
+		$store['custom']       = array_merge( self::custom_ids(), array( $id ) );
+		$store['items'][ $id ] = array(
+			'key_enc'     => $enc[0],
+			'key_last4'   => $enc[1],
+			'base_url'    => $url['base_url'],
+			'api_version' => '',
+			'deployment'  => '',
+			'test_model'  => '',
+			'name'        => $name,
+		);
+		self::put( $store );
+		return $id;
+	}
+
+	/**
+	 * Delete a custom provider, its last test, its loaded models and the agent's model for it. Blocked
+	 * (409 provider_in_use) while the agent uses it.
+	 *
+	 * @param string $id custom-<n>.
+	 * @return array{removed: bool, cleared: list<string>}|\WP_Error
+	 */
+	public static function delete_custom( string $id ) {
+		if ( 'custom' !== self::preset_of( $id ) ) {
+			return self::unknown();
+		}
+		$in_use = self::in_use( $id );
+		if ( $in_use ) {
+			return $in_use;
+		}
+		$store = (array) self::store();
+		unset( $store['items'][ $id ] );
+		$store['custom'] = array_values( array_diff( self::custom_ids(), array( $id ) ) );
+		self::put( $store );
+		foreach ( array( self::TESTS_OPTION, self::LIVE_OPTION ) as $option ) {
+			$saved = get_option( $option, array() );
+			if ( is_array( $saved ) && isset( $saved[ $id ] ) ) {
+				unset( $saved[ $id ] );
+				update_option( $option, $saved, false );
+			}
+		}
+		$settings = get_option( Settings::OPTION, array() );
+		if ( is_array( $settings ) && is_array( $settings['provider_models'] ?? null ) && isset( $settings['provider_models'][ $id ] ) ) {
+			unset( $settings['provider_models'][ $id ] );
+			update_option( Settings::OPTION, $settings, true );
+			Settings::flush();
+		}
+		return array(
+			'removed' => true,
+			'cleared' => array(),
+		);
+	}
+
+	/**
+	 * The base URL profile() would give with an unsaved base_url.
+	 *
+	 * @param string $id       Id.
+	 * @param string $base_url Saved or new base URL.
+	 */
+	private static function base_url_with( string $id, string $base_url ): string {
+		return self::base_url_editable( $id ) && '' !== $base_url ? $base_url : self::preset( $id )['base_url'];
+	}
+
+	/**
+	 * Clean connection fields (only those given). The base URL is https, or http only to this server
+	 * (Ollama, LM Studio), never a cloud metadata address. Errors name the field.
+	 *
+	 * @param array<string, string> $input base_url, api_version, deployment, test_model.
+	 * @return array<string, string>|\WP_Error
+	 */
+	public static function clean_connection( array $input ) {
+		$out = array();
+		if ( array_key_exists( 'base_url', $input ) ) {
+			$url = untrailingslashit( trim( (string) $input['base_url'] ) );
+			if ( '' !== $url ) {
+				$parts  = wp_parse_url( $url );
+				$scheme = is_array( $parts ) ? strtolower( (string) ( $parts['scheme'] ?? '' ) ) : '';
+				$host   = is_array( $parts ) ? strtolower( (string) ( $parts['host'] ?? '' ) ) : '';
+				if ( '' === $host || ! ( 'https' === $scheme || ( 'http' === $scheme && Settings::is_loopback( $host ) ) ) || isset( $parts['query'] ) || isset( $parts['user'] ) || isset( $parts['fragment'] ) ) {
+					return self::invalid( 'base_url', __( 'The base URL must be https (http only for this server, such as Ollama).', 'sigma' ) );
+				}
+				if ( self::metadata_host( $host ) ) {
+					return self::invalid( 'base_url', __( 'That address is the server\'s own cloud metadata service, not an AI provider.', 'sigma' ) );
+				}
+			}
+			$out['base_url'] = '' === $url ? '' : esc_url_raw( $url, array( 'http', 'https' ) );
+		}
+		foreach ( array( 'deployment', 'test_model' ) as $field ) {
+			if ( array_key_exists( $field, $input ) ) {
+				$value = trim( (string) $input[ $field ] );
+				if ( '' !== $value && ! preg_match( self::MODEL_PATTERN, $value ) ) {
+					return self::invalid( $field, __( 'A model or deployment name has letters, digits and . _ : / - @ only.', 'sigma' ) );
+				}
+				$out[ $field ] = $value;
+			}
+		}
+		if ( array_key_exists( 'api_version', $input ) ) {
+			$version = trim( (string) $input['api_version'] );
+			if ( '' !== $version && ! preg_match( '/^\d{4}-\d{2}-\d{2}(-preview)?$/', $version ) ) {
+				return self::invalid( 'api_version', __( 'The Azure API version looks like 2024-10-21.', 'sigma' ) );
+			}
+			$out['api_version'] = $version;
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether a host is a cloud metadata service (169.254.x.x, fe80::, AWS's IPv6 one, or its names).
+	 *
+	 * @param string $host Host.
+	 */
+	public static function metadata_host( string $host ): bool {
+		$host = strtolower( trim( $host, '[]' ) );
+		if ( in_array( $host, array( 'metadata.google.internal', 'metadata', 'instance-data' ), true ) ) {
+			return true;
+		}
+		$ips = filter_var( $host, FILTER_VALIDATE_IP ) ? array( $host ) : (array) gethostbynamel( $host );
+		foreach ( $ips as $ip ) {
+			$ip = (string) $ip;
+			if ( str_starts_with( $ip, '169.254.' ) || 0 === stripos( $ip, 'fe80:' ) || 0 === stripos( $ip, 'fd00:ec2::' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A custom provider's name: plain text, 1 to NAME_MAX characters, not a built-in provider's name,
+	 * unique among the custom ones (case-insensitive).
+	 *
+	 * @param string $name    Name.
+	 * @param string $renamed The id being renamed ('' for a new one).
+	 * @return string|\WP_Error
+	 */
+	private static function clean_name( string $name, string $renamed ) {
+		$name = trim( sanitize_text_field( $name ) );
+		if ( '' === $name || mb_strlen( $name ) > self::NAME_MAX ) {
+			/* translators: %d: most characters. */
+			return self::invalid( 'name', sprintf( __( 'Give the provider a name of up to %d characters.', 'sigma' ), self::NAME_MAX ) );
+		}
+		$lower = mb_strtolower( $name );
+		$taken = array( 'mock', 'custom', mb_strtolower( __( 'Test provider', 'sigma' ) ) );
+		foreach ( array_merge( self::NATIVE, array_keys( self::PRESETS ) ) as $id ) {
+			$taken[] = $id;
+			$taken[] = mb_strtolower( self::label( $id ) ); // A custom one can't pose as a built-in one.
+		}
+		if ( in_array( $lower, $taken, true ) ) {
+			return new \WP_Error(
+				'duplicate_name',
+				__( 'A built-in provider has this name.', 'sigma' ),
+				array(
+					'status' => 400,
+					'field'  => 'name',
+				)
+			);
+		}
+		foreach ( self::custom_ids() as $id ) {
+			if ( $id !== $renamed && mb_strtolower( self::item( $id )['name'] ) === $lower ) {
+				return new \WP_Error(
+					'duplicate_name',
+					__( 'Another custom provider has this name.', 'sigma' ),
+					array(
+						'status' => 400,
+						'field'  => 'name',
+					)
+				);
+			}
+		}
+		return $name;
+	}
+
+	/* ------------------------------------------------------- tests, live models */
+
+	/**
+	 * Remember a provider's connection test, with a fingerprint of what it ran with (the key and the
+	 * address), so a later key or address change makes it "not tested" again.
+	 *
+	 * @param string   $id   Provider id.
+	 * @param bool     $ok   Whether it connected.
+	 * @param string   $code The result code (ok, status_401, http_error…).
+	 * @param int|null $at   When (Unix time), else now.
+	 */
+	public static function record_test( string $id, bool $ok, string $code, ?int $at = null ): void {
+		$tests        = get_option( self::TESTS_OPTION, array() );
+		$tests        = is_array( $tests ) ? $tests : array();
+		$tests[ $id ] = array(
+			'at'   => $at ?? time(),
+			'ok'   => $ok,
+			'code' => sanitize_key( $code ),
+			'fp'   => self::fingerprint( $id ),
+		);
+		update_option( self::TESTS_OPTION, array_intersect_key( $tests, array_flip( self::ids() ) ), false );
+	}
+
+	/**
+	 * The last test of a provider as it is set up now, or null (never tested, or the key or address
+	 * changed since).
+	 *
+	 * @param string $id Provider id.
+	 * @return array{ok: bool, at: string, code: string}|null at: ISO 8601, UTC.
+	 */
+	public static function last_test( string $id ): ?array {
+		$tests = get_option( self::TESTS_OPTION, array() );
+		$test  = is_array( $tests ) && is_array( $tests[ $id ] ?? null ) ? $tests[ $id ] : null;
+		if ( null === $test || ! hash_equals( (string) ( $test['fp'] ?? '' ), self::fingerprint( $id ) ) ) {
+			return null;
+		}
+		return array(
+			'ok'   => (bool) $test['ok'],
+			'at'   => gmdate( 'c', (int) $test['at'] ),
+			'code' => (string) $test['code'],
+		);
+	}
+
+	/**
+	 * What a test depends on, hashed with the site's salt (never the key itself): the key in use and,
+	 * for an OpenAI-compatible provider, the connection (not test_model or name).
+	 *
+	 * @param string $id Provider id.
+	 */
+	private static function fingerprint( string $id ): string {
+		$connection = array();
+		if ( self::is_compat( $id ) ) {
+			$connection = array_intersect_key( self::profile( $id ), array_flip( array( 'preset', 'base_url', 'api_version', 'deployment' ) ) );
+			ksort( $connection );
+		}
+		return wp_hash( $id . "\n" . self::key( $id ) . "\n" . (string) wp_json_encode( $connection ), 'auth' );
+	}
+
+	/**
+	 * The models an admin loaded from a provider (Load models), or none.
+	 *
+	 * @param string $id Provider id.
+	 * @return list<array{id: string, label: string, context: int}>
+	 */
+	public static function live( string $id ): array {
+		$stored = get_option( self::LIVE_OPTION, array() );
+		return is_array( $stored ) && is_array( $stored[ $id ]['models'] ?? null ) ? array_values( $stored[ $id ]['models'] ) : array();
+	}
+
+	/**
+	 * Keep a loaded model list (at most 500 models per provider).
+	 *
+	 * @param string                                               $id     Provider id.
+	 * @param list<array{id: string, label: string, context: int}> $models Models.
+	 */
+	public static function store_live( string $id, array $models ): void {
+		$stored        = get_option( self::LIVE_OPTION, array() );
+		$stored        = is_array( $stored ) ? array_intersect_key( $stored, array_flip( self::ids() ) ) : array();
+		$stored[ $id ] = array(
+			'at'     => gmdate( 'c' ),
+			'models' => array_slice( $models, 0, 500 ),
+		);
+		update_option( self::LIVE_OPTION, $stored, false );
+	}
+
 	/* ------------------------------------------------------------- readiness */
 
 	/**

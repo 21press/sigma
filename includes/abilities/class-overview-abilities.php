@@ -37,9 +37,11 @@ final class Overview_Abilities {
 						'chat_box'   => $a::object( array( 'enabled' => $a::boolean( __( 'Whether visitors see the chat box.', 'sigma' ) ) ) ),
 						'ai'         => $a::object(
 							array(
-								'ready'     => $a::boolean( __( 'Whether the AI can answer now.', 'sigma' ) ),
-								'ai_status' => $a::string( __( 'Why it cannot answer: ai_off, provider_not_allowed, no_sources, no_key; empty when ready.', 'sigma' ) ),
-								'key'       => $a::secret_status_schema(),
+								'ready'          => $a::boolean( __( 'Whether the AI can answer now.', 'sigma' ) ),
+								'ai_status'      => $a::string( __( 'Why it cannot answer: ai_off, no_provider, provider_not_allowed, no_sources, no_key; empty when ready.', 'sigma' ) ),
+								'provider'       => $a::string( __( 'The agent\'s provider id.', 'sigma' ) ),
+								'provider_label' => $a::string( __( 'Its name.', 'sigma' ) ),
+								'key'            => $a::secret_status_schema(),
 							)
 						),
 						'mail'       => $a::object(),

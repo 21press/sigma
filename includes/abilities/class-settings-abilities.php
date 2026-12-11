@@ -42,7 +42,7 @@ final class Settings_Abilities {
 		return array(
 			'get-settings'        => array(
 				'label'       => __( 'Get Sigma settings', 'sigma' ),
-				'description' => __( 'Every Sigma setting grouped by section (chat_box, ai, human, mail, security, advanced), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from.', 'sigma' ),
+				'description' => __( 'Every Sigma setting grouped by section (chat_box, ai, human, mail, security, mcp), optionally one section. Secrets (API keys, SMTP password, Turnstile secret) show only whether they are set and where from.', 'sigma' ),
 				'category'    => 'sigma-settings',
 				'annotations' => $a::read(),
 				'input'       => array(
@@ -70,7 +70,7 @@ final class Settings_Abilities {
 			),
 			'update-settings'     => array(
 				'label'       => __( 'Update Sigma settings', 'sigma' ),
-				'description' => __( 'Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. Secrets go through sigma/set-secret; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings.', 'sigma' ),
+				'description' => __( 'Change some settings: pass only the ones to change in `settings`. Validated exactly like the Settings screen; a bad value changes nothing and names the field. The AI agent\'s provider is agent_provider (a provider that is set up: see sigma/list-providers), its model anthropic_model, openai_model, google_model or provider_models { id: model }. Secrets go through sigma/set-secret, provider keys through sigma/update-provider; abilities_enabled cannot be changed by an agent. Returns the changed keys and mail warnings.', 'sigma' ),
 				'category'    => 'sigma-settings',
 				'annotations' => $a::write( false, true ),
 				'input'       => array(
@@ -107,7 +107,7 @@ final class Settings_Abilities {
 			),
 			'set-secret'          => array(
 				'label'       => __( 'Set or clear a Sigma secret', 'sigma' ),
-				'description' => __( 'Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is.', 'sigma' ),
+				'description' => __( 'Set or clear a write-only secret: anthropic_key, openai_key, smtp_password or turnstile_secret. Give `value`, or `clear: true`. Fails when wp-config.php defines it. The value is stored encrypted and is never returned; only the new status is. anthropic_key and openai_key are the Anthropic and OpenAI keys of sigma/update-provider; other providers\' keys go through that ability.', 'sigma' ),
 				'category'    => 'sigma-settings',
 				'annotations' => $a::write( true, false ),
 				'input'       => array(

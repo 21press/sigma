@@ -127,7 +127,7 @@ final class Settings {
 	}
 
 	/** Sections of the settings schema, in screen order (§20.2). */
-	public const SECTIONS = array( 'chat_box', 'ai', 'human', 'mail', 'security', 'advanced' );
+	public const SECTIONS = array( 'chat_box', 'ai', 'human', 'mail', 'security', 'mcp' );
 
 	/** Write-only secrets: the name agents and the admin use => the stored fields behind it (§20.1). */
 	public const SECRETS = array(
@@ -286,7 +286,7 @@ final class Settings {
 			'turnstile_appearance' => array( 'security', 'string', __( 'Turnstile appearance', 'sigma' ), array( 'enum' => array( 'auto', 'light', 'dark' ) ) ),
 			'turnstile_secret'     => array( 'security', 'secret', __( 'Turnstile secret key', 'sigma' ) ),
 			// Advanced.
-			'abilities_enabled'    => array( 'advanced', 'boolean', __( 'Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)', 'sigma' ) ),
+			'abilities_enabled'    => array( 'mcp', 'boolean', __( 'Agent access: WordPress abilities for AI agents (admins only; agents cannot change it)', 'sigma' ) ),
 		);
 		$out = array();
 		foreach ( $fields as $key => $field ) {
