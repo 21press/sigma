@@ -68,6 +68,7 @@ const calls: { method: string; path: string; data?: unknown }[] = ( ( window as 
 
 // ----- Settings (§7.7 instructions) and the preview's real-AI answers, for the Settings screen -----
 import fixture from './settings-fixture.json';
+import abilitiesFixture from './abilities-fixture.json';
 const INSTRUCTIONS_DEFAULT =
 	"You are {bot_name}, the AI assistant for {product}. Answer questions about {product} from the knowledge base and the docs.\n\n" +
 	'- Be accurate. Never invent features, prices or dates.\n- For prices, point to {pricing_url}.\n- Keep answers short: at most about 150 words.\n- Reply in the language the visitor writes in.';
@@ -80,12 +81,173 @@ if ( q.get( 'position' ) === 'left' ) settingsState.settings.position = 'left'; 
 // §20.2 agent access: ?abilities=forced-on | forced-off (SIGMA_ABILITIES in wp-config) | off (the setting off) | none (an older server).
 const abilitiesQ = q.get( 'abilities' ) || '';
 settingsState.settings.abilities_enabled = abilitiesQ !== 'off';
+// MCP Access autosaves (§21.10): the switch survives a reload of the harness in the same tab, as the option would.
+const keptAbilities = sessionStorage.getItem( 'mock.abilities_enabled' );
+if ( keptAbilities !== null ) settingsState.settings.abilities_enabled = keptAbilities === '1';
 const abilitiesForced = abilitiesQ === 'forced-on' ? true : abilitiesQ === 'forced-off' ? false : null;
-const abilitiesView = () => ( { enabled: abilitiesForced ?? settingsState.settings.abilities_enabled, count: 34, forced: abilitiesForced } );
+const abilitiesView = () => ( { enabled: abilitiesForced ?? settingsState.settings.abilities_enabled, count: 40, forced: abilitiesForced } );
 if ( abilitiesQ === 'none' ) delete settingsState.settings.abilities_enabled;
 settingsState.instructions_default = INSTRUCTIONS_DEFAULT;
 settingsState.system_rules = SYSTEM_RULES;
 settingsState.instructions_max = 4000;
+
+// ----- API Providers (plan §21.5), the routes and shapes agreed with WPD's PR 3 -----
+// ?providers=: (default) none set up, the agent on the Test provider (the fixture); `upgraded` a 0.2.5 site with an Anthropic
+// key in settings, picked, model Sonnet; `constant` its key in SIGMA_ANTHROPIC_KEY; `empty` a fresh production site (no
+// Test provider); `many` Anthropic, OpenRouter (300 models) and a Custom gateway. Keys typed as "bad…" fail the test.
+type PKey = { set: boolean; source: string; last4: string; host?: string; host_pinned?: boolean };
+interface PItem { saved?: boolean; id: string; kind: 'native' | 'preset' | 'custom'; label: string; needs_key: boolean; key: PKey; models: Record< string, unknown >[]; test: { ok: boolean; at: string; code: string } | null; connection?: Record< string, unknown > }
+const providersQ = q.get( 'providers' ) || '';
+const NONE: PKey = { set: false, source: 'none', last4: '' };
+const nativeModels = ( id: string ) =>
+	( ( settingsState.settings.models?.[ id ] ?? [] ) as { id: string; label: string; default: boolean }[] ).map( ( m, i ) => ( { id: m.id, label: m.label, context: 200000, price: { in: [ 1, 3, 5 ][ i ] ?? 1, out: [ 5, 15, 25 ][ i ] ?? 5 }, price_source: 'registry', default: m.default } ) );
+settingsState.settings.models.google = [ { id: 'gemini-3-flash', label: 'Gemini 3 Flash: fast', default: true }, { id: 'gemini-3-pro', label: 'Gemini 3 Pro: most capable', default: false } ];
+const PRESET_URL: Record< string, string > = { openrouter: 'https://openrouter.ai/api/v1', mistral: 'https://api.mistral.ai/v1', xai: 'https://api.x.ai/v1', perplexity: 'https://api.perplexity.ai', azure: '', ollama: 'http://localhost:11434/v1', lmstudio: 'http://localhost:1234/v1' };
+const LABEL: Record< string, string > = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', openrouter: 'OpenRouter', mistral: 'Mistral', xai: 'xAI', perplexity: 'Perplexity', azure: 'Azure OpenAI', ollama: 'Ollama', lmstudio: 'LM Studio' };
+const pstore: PItem[] = [ 'anthropic', 'openai', 'google', 'openrouter', 'mistral', 'xai', 'perplexity', 'azure', 'ollama', 'lmstudio' ].map( ( id ) => {
+	const native = [ 'anthropic', 'openai', 'google' ].includes( id );
+	return {
+		id,
+		kind: native ? 'native' : 'preset',
+		label: LABEL[ id ],
+		needs_key: ! [ 'ollama', 'lmstudio' ].includes( id ),
+		key: { ...NONE },
+		models: native ? nativeModels( id ) : [],
+		test: null,
+		...( native ? {} : { connection: { base_url: PRESET_URL[ id ], base_url_editable: [ 'azure', 'ollama', 'lmstudio' ].includes( id ), api_version: '', deployment: '', test_model: '' } } ),
+	};
+} );
+let nextCustom = 1;
+const pfind = ( id: string ) => pstore.find( ( x ) => x.id === id );
+const openRouterModels = () => Array.from( { length: 300 }, ( _, i ) => {
+	const vendor = [ 'anthropic', 'openai', 'google', 'meta-llama', 'mistralai', 'qwen' ][ i % 6 ];
+	return { id: `${ vendor }/model-${ String( i ).padStart( 3, '0' ) }`, label: `${ vendor } Model ${ i }`, context: 128000, price: i % 4 ? { in: 0.5, out: 1.5 } : null, price_source: i % 4 ? 'registry' : 'unknown' };
+} );
+if ( providersQ === 'upgraded' || providersQ === 'many' ) {
+	pfind( 'anthropic' )!.key = { set: true, source: 'settings', last4: 'abcd' };
+	settingsState.settings.provider = 'anthropic';
+	settingsState.settings.anthropic_model = 'claude-sonnet-5-5';
+	settingsState.settings.anthropic_key = { set: true, source: 'settings', last4: 'abcd' };
+}
+if ( providersQ === 'constant' ) {
+	pfind( 'anthropic' )!.key = { set: true, source: 'constant', last4: 'wxyz' };
+	settingsState.settings.provider = 'anthropic';
+	settingsState.settings.anthropic_key = { set: true, source: 'constant', last4: 'wxyz' };
+}
+if ( providersQ === 'many' ) {
+	const or = pfind( 'openrouter' )!;
+	or.key = { set: true, source: 'settings', last4: 'r7k2' };
+	or.saved = true;
+	or.models = openRouterModels();
+	or.test = { ok: true, at: new Date( Date.now() - 2 * 3600e3 ).toISOString(), code: 'ok' };
+	pstore.push( { id: 'custom-1', kind: 'custom', label: 'Company gateway', needs_key: false, key: { set: true, source: 'settings', last4: '9q8w' }, models: [], test: { ok: false, at: new Date( Date.now() - 600e3 ).toISOString(), code: 'status_401' }, connection: { base_url: 'https://llm.example.com/v1', base_url_editable: true, api_version: '', deployment: '', test_model: '', name: 'Company gateway' } } );
+	nextCustom = 2;
+}
+if ( providersQ === 'empty' ) {
+	settingsState.settings.mock_allowed = false;
+	settingsState.settings.provider = 'anthropic';
+}
+settingsState.settings.agent_provider = providersQ === 'empty' ? '' : settingsState.settings.provider;
+settingsState.settings.google_model = '';
+settingsState.settings.provider_models = {};
+// A preset counts once it was saved here (a default address alone isn't a set-up provider).
+const isConfigured = ( p: PItem ) => ( p.kind === 'native' ? p.key.set : ( p.kind === 'custom' || !! p.saved ) && !! p.connection?.base_url && ( ! p.needs_key || p.key.set ) && ( p.id !== 'azure' || ( !! p.connection?.deployment && !! p.connection?.api_version ) ) );
+const agentModel = ( id: string ) => ( [ 'anthropic', 'openai', 'google' ].includes( id ) ? settingsState.settings[ `${ id }_model` ] : settingsState.settings.provider_models?.[ id ] ) || '';
+const describe = ( p: PItem ) => ( {
+	...JSON.parse( JSON.stringify( p ) ),
+	ready: isConfigured( p ),
+	configured: isConfigured( p ),
+	used_by: settingsState.settings.agent_provider === p.id ? [ { feature: 'agent', use: 'answers', model: agentModel( p.id ), on: !! settingsState.settings.ai_enabled } ] : [],
+} );
+const inUse = ( id: string ) => {
+	if ( settingsState.settings.agent_provider === id ) throw { code: 'provider_in_use', message: 'The AI agent uses this provider. Choose another provider there first.', data: { status: 409, used_by: describe( pfind( id )! ).used_by } };
+};
+const hostOfUrl = ( u: unknown ) => {
+	try {
+		return new URL( String( u ) ).hostname;
+	} catch {
+		return '';
+	}
+};
+const setKey = ( p: PItem, key: string ) => {
+	p.key = key ? { set: true, source: 'settings', last4: key.slice( -4 ) } : { ...NONE };
+	( p as PItem & { secret?: string } ).secret = key;
+	p.test = null;
+};
+function providersRoute( p: string, method: string, body: Record< string, unknown > ): unknown {
+	if ( p === '/admin/providers' && method === 'GET' ) return { providers: pstore.map( describe ) };
+	if ( p === '/admin/providers/custom' && method === 'POST' ) {
+		const name = String( body.name || '' ).trim();
+		if ( ! name ) throw fail( 400, 'invalid_name', 'Give this provider a name.', 'name' );
+		if ( pstore.some( ( x ) => x.label.toLowerCase() === name.toLowerCase() ) ) throw fail( 400, 'duplicate_name', 'You already have a provider with this name.', 'name' );
+		if ( ! /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test( String( body.base_url || '' ) ) ) throw fail( 400, 'invalid_base_url', 'Enter an https address (http only for this server).', 'base_url' );
+		const item: PItem = { id: `custom-${ nextCustom++ }`, kind: 'custom', label: name, needs_key: false, key: { ...NONE }, models: [], test: null, connection: { base_url: String( body.base_url ), base_url_editable: true, api_version: '', deployment: '', test_model: '', name } };
+		if ( body.key ) setKey( item, String( body.key ) );
+		pstore.push( item );
+		return describe( item );
+	}
+	const m = p.match( /^\/admin\/providers\/([a-z]+|custom-\d+)(\/key|\/test|\/models\/refresh)?$/ );
+	if ( ! m ) return undefined;
+	const item = pfind( m[ 1 ] );
+	if ( ! item ) throw fail( 404, 'unknown_provider', 'There is no such provider.' );
+	const sub = m[ 2 ] || '';
+	if ( sub === '' && method === 'DELETE' ) {
+		if ( item.kind !== 'custom' ) throw fail( 404, 'rest_no_route', 'No route.' );
+		inUse( item.id );
+		pstore.splice( pstore.indexOf( item ), 1 );
+		return { removed: true, cleared: [] };
+	}
+	if ( sub === '/key' && method === 'DELETE' ) {
+		inUse( item.id );
+		setKey( item, '' );
+		return { removed: true, cleared: [], provider: describe( item ) };
+	}
+	if ( sub === '' && method === 'POST' ) {
+		if ( typeof body.key === 'string' && body.key.trim() === '' ) {
+			inUse( item.id );
+			setKey( item, '' );
+		}
+		if ( item.connection ) {
+			if ( typeof body.base_url === 'string' && body.base_url !== item.connection.base_url ) {
+				// §21.5: a changed address clears the stored key, so it never goes to a new host.
+				if ( hostOfUrl( body.base_url ) !== hostOfUrl( item.connection.base_url ) && ! ( typeof body.key === 'string' && body.key.trim() ) ) setKey( item, '' );
+				item.connection.base_url = body.base_url;
+				item.test = null;
+			}
+			for ( const f of [ 'api_version', 'deployment', 'test_model' ] ) if ( typeof body[ f ] === 'string' ) item.connection[ f ] = body[ f ];
+			if ( typeof body.name === 'string' && item.kind === 'custom' ) {
+				const name = body.name.trim();
+				if ( pstore.some( ( x ) => x !== item && x.label.toLowerCase() === name.toLowerCase() ) ) throw fail( 400, 'duplicate_name', 'You already have a provider with this name.', 'name' );
+				item.label = name;
+				item.connection.name = name;
+			}
+		}
+		if ( typeof body.key === 'string' && body.key.trim() ) setKey( item, body.key.trim() );
+		item.saved = true;
+		return describe( item );
+	}
+	if ( sub === '/test' && method === 'POST' ) {
+		const result = ( ok: boolean, code: string, message: string, latency_ms = 0 ) => ( { ok, code, message, latency_ms } );
+		if ( item.connection && ! item.connection.base_url ) return result( false, 'no_base_url', 'Fill in the base URL first.' );
+		if ( item.needs_key && ! item.key.set ) return result( false, 'no_key', 'No API key is set for this provider.' );
+		if ( item.kind !== 'native' && item.id !== 'azure' && ! body.model && ! item.connection?.test_model ) return result( false, 'needs_model', 'Load models, then pick one to test with.' );
+		if ( body.model && item.connection ) item.connection.test_model = String( body.model );
+		const secret = ( item as PItem & { secret?: string } ).secret ?? '';
+		const ok = ! /^bad/i.test( secret ) && ! ( item.test && ! item.test.ok && ! secret );
+		item.test = { ok, at: new Date().toISOString(), code: ok ? 'ok' : 'status_401' };
+		return ok ? result( true, 'ok', 'Connected.', 640 ) : result( false, 'status_401', 'The provider refused the key.', 210 );
+	}
+	if ( sub === '/models/refresh' && method === 'POST' ) {
+		if ( item.kind === 'native' ) return { models: item.models };
+		if ( ! item.connection?.base_url ) throw fail( 400, 'no_base_url', 'Fill in the base URL first.' );
+		item.models = item.id === 'openrouter' ? openRouterModels() : [ { id: 'llama-4-scout', label: 'llama-4-scout', context: 128000, price: null, price_source: 'unknown' }, { id: 'qwen-3-32b', label: 'qwen-3-32b', context: 32000, price: null, price_source: 'unknown' } ];
+		return { models: item.models };
+	}
+	return undefined;
+}
+( window as unknown as { __providers: PItem[]; __settings: unknown } ).__providers = pstore;
+( window as unknown as { __settings: unknown } ).__settings = settingsState;
+
 let previewAsks = 0;
 let mailTests = 0;
 
@@ -114,13 +276,30 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 	if ( p === '/admin/settings' && method === 'GET' ) return settingsView();
 	const dismissed = p.match( /^\/admin\/notices\/([a-z0-9-]+)\/dismiss$/ );
 	if ( dismissed && method === 'POST' ) return { dismissed: true };
+	// §21.10 MCP Access: ?mcp=delta | adapter | both (what's active on the site); ?savefail=1 refuses the next settings save.
+	if ( p === '/admin/abilities' && method === 'GET' ) {
+		const mcpQ = q.get( 'mcp' ) || '';
+		const categories = abilitiesFixture.categories;
+		return { ...abilitiesView(), count: categories.reduce( ( n, c ) => n + c.abilities.length, 0 ), mcp: { delta: [ 'delta', 'both' ].includes( mcpQ ), adapter: [ 'adapter', 'both' ].includes( mcpQ ) }, categories };
+	}
+	if ( p === '/admin/settings' && method === 'POST' && q.get( 'savefail' ) && ! failedOnce.has( 'save' ) ) {
+		failedOnce.add( 'save' );
+		throw fail( 500, 'internal_server_error', 'There has been a critical error on this website.' );
+	}
 	if ( p === '/admin/settings' && method === 'POST' ) {
 		if ( typeof body.instructions === 'string' ) {
 			const t = body.instructions.replace( /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '' );
 			if ( t.length > 4000 ) throw fail( 400, 'invalid_setting', 'The instructions can be at most 4,000 characters.', 'instructions' );
 			settingsState.settings.instructions = t.trim() === '' || t.trim() === INSTRUCTIONS_DEFAULT.trim() ? '' : t;
 		}
+		if ( typeof body.agent_provider === 'string' && body.agent_provider !== '' ) {
+			const chosen = body.agent_provider === 'mock' ? settingsState.settings.mock_allowed : pfind( body.agent_provider ) && isConfigured( pfind( body.agent_provider )! );
+			if ( ! chosen ) throw fail( 400, 'invalid_setting', 'Choose a provider that is set up in API Providers.', 'agent_provider' );
+			// §21.3: `provider` keeps a value 0.2.5 understands.
+			if ( [ 'anthropic', 'openai', 'mock' ].includes( body.agent_provider ) ) settingsState.settings.provider = body.agent_provider;
+		}
 		for ( const [ k, v ] of Object.entries( body ) ) if ( k !== 'instructions' && k in settingsState.settings ) settingsState.settings[ k ] = v;
+		if ( typeof body.abilities_enabled === 'boolean' ) sessionStorage.setItem( 'mock.abilities_enabled', body.abilities_enabled ? '1' : '0' );
 		return settingsView();
 	}
 	// Send test email (§20.3): 5 per hour per user, then 429 rate_limited with retry_after, as the server does.
@@ -144,6 +323,8 @@ export async function mockApiFetch( { path = '', method = 'GET', data, headers }
 			meta: { model: 'mock', cost: 0 },
 		};
 	}
+	const provided = providersRoute( p, method, body );
+	if ( provided !== undefined ) return provided;
 	if ( p === '/admin/knowledge' && method === 'GET' ) {
 		const status = url.searchParams.get( 'status' ) || 'all';
 		const s = ( url.searchParams.get( 'search' ) || '' ).toLowerCase();

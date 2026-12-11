@@ -371,3 +371,161 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 	color: #a7aaad;
 }
 @media (max-width: 600px) { .sigma-admin.sigma-admin .save-bar__message { flex-basis: 100%; } }
+
+/* ---------------------------------------------------------------- API Providers (plan §21) */
+/* Ported from Flareo AI 1.1 (D27 rows, D26 marks, D16 Select) onto Alpha's semantic tokens. */
+
+/* Set-up providers as rows in the page's card; one opens at a time; "Add provider" below. */
+.sigma-admin.sigma-admin .providers__list { display: flex; flex-direction: column; border-top: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider) { padding: var(--space-md) var(--space-lg); }
+.sigma-admin.sigma-admin :is(.prow, .providers__add) + :is(.prow, .providers__add) { border-top: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin .prow--open { box-shadow: inset 3px 0 0 var(--color-action-primary); }
+.sigma-admin.sigma-admin .prow__btn { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; gap: 6px var(--space-sm); align-items: center; width: 100%; margin: 0; padding: var(--space-md) var(--space-lg); border: 0; border-radius: 0; background: none; color: var(--color-text-primary); font: inherit; font-size: var(--text-lg); text-align: start; cursor: pointer; }
+.sigma-admin.sigma-admin .prow__btn:hover { background: var(--color-bg-subtle); }
+.sigma-admin.sigma-admin .prow__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.sigma-admin.sigma-admin :is(.prow__title, .prow__meta) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-sm); min-width: 0; }
+.sigma-admin.sigma-admin .prow__title { font-weight: 600; }
+.sigma-admin.sigma-admin :is(.prow__meta, .prow__preset) { font-weight: 400; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .prow__chip { padding: 1px 8px; border-radius: var(--radius-full); background: var(--color-bg-subtle); border: 1px solid var(--color-border-default); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .prow__btn > .pmark { grid-row: 1 / 3; }
+.sigma-admin.sigma-admin .prow__chev { grid-area: 1 / 3 / 3; display: grid; color: var(--color-text-secondary); transition: rotate 140ms ease; }
+.sigma-admin.sigma-admin [aria-expanded="true"] > .prow__chev { rotate: 180deg; }
+.sigma-admin.sigma-admin .prow__region { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) { .sigma-admin.sigma-admin .prow__chev { transition: none; } }
+@media (max-width: 600px) {
+	.sigma-admin.sigma-admin :is(.providers__pad, .providers__add, .prow__region, .prow--open > .provider, .prow__btn) { padding-inline: var(--space-md); }
+}
+
+/* One provider: name and status, its key and connection, "Used by", the actions. */
+.sigma-admin.sigma-admin .provider__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sigma-admin.sigma-admin .provider__actions { flex-wrap: wrap; row-gap: var(--space-sm); }
+.sigma-admin.sigma-admin .provider__result { flex-basis: 100%; }
+.sigma-admin.sigma-admin :is(.provider__result, .provider__status):empty { display: none; }
+.sigma-admin.sigma-admin .provider__status { display: flex; flex-direction: column; gap: var(--space-sm); }
+.sigma-admin.sigma-admin .button--link-danger { color: var(--color-danger); }
+.sigma-admin.sigma-admin .used-by { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sigma-admin.sigma-admin .used-by__item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.sigma-admin.sigma-admin :is(.used-by__meta, .used-by__item--off) { color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .used-by__meta { font-family: var(--font-mono); font-size: var(--text-sm); }
+
+/* AI agent → Connection: the empty state and "Manage providers". */
+.sigma-admin.sigma-admin .provider-empty { display: flex; flex-direction: column; gap: var(--space-xs); }
+.sigma-admin.sigma-admin .provider-empty__title { margin: 0; font-weight: 600; font-size: var(--text-lg); }
+.sigma-admin.sigma-admin .provider-manage { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+/* Setup step 1: the provider tiles and the set-up list. */
+.sigma-admin.sigma-admin .ptiles-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sigma-admin.sigma-admin .ptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--space-sm); }
+.sigma-admin.sigma-admin .ptile { position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: var(--space-sm); border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); cursor: pointer; }
+.sigma-admin.sigma-admin .ptile:hover { border-color: var(--color-border-strong); }
+.sigma-admin.sigma-admin .ptile.is-on { border-color: var(--color-action-primary); box-shadow: inset 0 0 0 1px var(--color-action-primary); background: var(--color-action-soft); }
+.sigma-admin.sigma-admin .ptile:has(.ptile__input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sigma-admin.sigma-admin .ptile__input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.sigma-admin.sigma-admin .ptile__text { display: flex; flex-direction: column; min-width: 0; }
+.sigma-admin.sigma-admin .ptile__title { font-weight: 600; font-size: var(--text-lg); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .ptile__desc { font-size: var(--text-sm); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .psummary { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
+.sigma-admin.sigma-admin .psummary__text { flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin .psummary__title { font-weight: 600; font-size: var(--text-lg); }
+
+/* Provider marks (assets/providers/*.svg): a 28 px slot. One-colour marks are masks in the text colour, 22 px (OpenAI's
+ * file has 25 % clear space, so 44 px); OpenRouter and LM Studio keep their colours on a white tile, also in dark. */
+.sigma-admin.sigma-admin .pmark { flex: none; width: 28px; height: 28px; color: var(--color-text-primary); background: currentColor; -webkit-mask: var(--pmark) center / 22px no-repeat; mask: var(--pmark) center / 22px no-repeat; }
+.sigma-admin.sigma-admin .pmark--openai { -webkit-mask-size: 44px; mask-size: 44px; }
+.sigma-admin.sigma-admin :is(.pmark--openrouter, .pmark--lmstudio) { -webkit-mask: none; mask: none; border-radius: var(--radius-8); background: #fff var(--pmark) center / 20px no-repeat; box-shadow: inset 0 0 0 1px var(--color-border-default); }
+.sigma-admin.sigma-admin .select__option > .pmark { width: 22px; height: 22px; -webkit-mask-size: 18px; mask-size: 18px; }
+.sigma-admin.sigma-admin .select__option > .pmark--openai { -webkit-mask-size: 36px; mask-size: 36px; }
+.sigma-admin.sigma-admin .select__option > :is(.pmark--openrouter, .pmark--lmstudio) { background-size: 16px; }
+@media (forced-colors: active) { .sigma-admin.sigma-admin .pmark { forced-color-adjust: none; background-color: CanvasText; } }
+
+/* The Select (Select.tsx): closed, it's .field__select's twin (height, border, radius, focus, error, disabled). */
+.sigma-admin.sigma-admin .select { position: relative; width: 100%; max-width: 480px; }
+.sigma-admin.sigma-admin .select--wide { max-width: none; }
+.sigma-admin.sigma-admin .setting__inline > .select { flex: 0 1 auto; width: auto; min-width: 160px; }
+.sigma-admin.sigma-admin .setting__inline > .select--wide { flex: 1 1 16rem; min-width: 0; }
+.sigma-admin.sigma-admin .select__trigger { display: flex; align-items: center; gap: var(--space-sm); width: 100%; height: 32px; margin: 0; padding: 0 8px 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-input); background: var(--color-bg-surface); color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--text-lg); line-height: var(--leading-body); text-align: start; cursor: pointer; box-shadow: none; }
+.sigma-admin.sigma-admin :is(.select__trigger:focus-visible, .is-open > .select__trigger, .select__search:focus) { border-color: var(--color-focus); outline: 1px solid var(--color-focus); outline-offset: 0; }
+.sigma-admin.sigma-admin .select__trigger[aria-invalid="true"] { border-color: var(--color-danger); }
+.sigma-admin.sigma-admin .select__trigger:disabled { cursor: not-allowed; background: var(--color-bg-subtle); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__value .select__id { display: inline; margin-inline-start: var(--space-sm); }
+.sigma-admin.sigma-admin .select__value.is-placeholder { color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .select__chevron { flex: none; width: 16px; height: 16px; background: currentColor; color: var(--color-text-secondary); -webkit-mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') center / 16px no-repeat; mask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>') center / 16px no-repeat; transition: transform 140ms ease; }
+.sigma-admin.sigma-admin .is-open .select__chevron { transform: rotate(180deg); }
+.sigma-admin.sigma-admin .select__popover { position: absolute; top: calc(100% + 4px); inset-inline: 0; z-index: 90; min-width: min(280px, 90vw); overflow: hidden; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); }
+.sigma-admin.sigma-admin .select__popover--up { top: auto; bottom: calc(100% + 4px); }
+.sigma-admin.sigma-admin .select__search-row { padding: var(--space-sm); border-bottom: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin .select__search { width: 100%; height: 32px; margin: 0; padding: 0 10px 0 32px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-input); background: var(--color-bg-surface) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23646970" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>') no-repeat left 8px center / 16px; color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--text-lg); box-shadow: none; }
+.sigma-admin[data-theme="dark"] .select__search { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23a7aaad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>'); }
+[dir="rtl"] .sigma-admin.sigma-admin .select__search { padding: 0 32px 0 10px; background-position: right 8px center; }
+.sigma-admin.sigma-admin .select__search::placeholder { color: var(--color-text-secondary); opacity: 1; }
+.sigma-admin.sigma-admin .select__list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; outline: 0; }
+.sigma-admin.sigma-admin .select__group { display: flex; align-items: center; height: 28px; padding: 0 10px; color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 600; }
+.sigma-admin.sigma-admin .select__option { position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 32px; border-radius: var(--radius-4); color: var(--color-text-primary); font-size: var(--text-lg); cursor: pointer; }
+.sigma-admin.sigma-admin .select__option--tall { height: 48px; }
+.sigma-admin.sigma-admin .select__option--sub { padding-inline-start: 52px; }
+.sigma-admin.sigma-admin .select__option.is-active { background: var(--color-action-soft); box-shadow: inset 0 0 0 1px var(--color-focus); }
+.sigma-admin.sigma-admin .select__option[aria-selected="true"] { font-weight: 600; }
+.sigma-admin.sigma-admin .select__option[aria-selected="true"]::before { content: ""; position: absolute; inset-inline-start: 12px; top: 50%; width: 10px; height: 5px; border: solid var(--color-action-primary); border-width: 0 0 2px 2px; transform: translateY(-75%) rotate(-45deg); }
+.sigma-admin.sigma-admin .select__option[aria-disabled="true"] { color: var(--color-text-secondary); cursor: not-allowed; }
+.sigma-admin.sigma-admin .select__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sigma-admin.sigma-admin :is(.select__label, .select__id) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__id { color: var(--color-text-secondary); font: 400 var(--text-sm)/1.4 var(--font-mono); }
+.sigma-admin.sigma-admin .select__text .select__id { font-family: var(--font-family); }
+.sigma-admin.sigma-admin .select__meta { flex: none; margin-inline-start: auto; color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: 400; white-space: nowrap; }
+.sigma-admin.sigma-admin .select__match { padding: 0; border-radius: 2px; background: var(--color-warning-soft); color: var(--color-text-primary); font-weight: 700; }
+.sigma-admin.sigma-admin .select__custom { margin-top: 4px; border-top: 1px solid var(--color-border-default); border-radius: 0 0 var(--radius-4) var(--radius-4); }
+.sigma-admin.sigma-admin .select__custom::before { content: "+"; position: absolute; inset-inline-start: 12px; font-weight: 600; }
+.sigma-admin.sigma-admin .select__custom .select__label { font-family: var(--font-mono); font-weight: 600; }
+.sigma-admin.sigma-admin .select__empty { padding: 14px; color: var(--color-text-secondary); font-size: var(--text-lg); text-align: center; }
+.sigma-admin.sigma-admin :is(.select__scrim, .select__sheet-head) { display: none; }
+@media (max-width: 600px) {
+	.sigma-admin.sigma-admin .select__scrim { display: block; position: fixed; inset: 0; z-index: 100000; background: rgba(0, 0, 0, 0.55); }
+	.sigma-admin.sigma-admin .select__popover--sheet { position: fixed; inset: auto 0 0; z-index: 100001; display: flex; flex-direction: column; min-width: 0; max-height: 70vh; padding-bottom: env(safe-area-inset-bottom); border: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+	.sigma-admin.sigma-admin .select__sheet-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) var(--space-sm) 0 var(--space-md); font-size: var(--text-lg); font-weight: 600; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__list { max-height: none; flex: 1; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__search { height: 44px; font-size: 16px; } /* 16px: iOS doesn't zoom in */
+	.sigma-admin.sigma-admin .select__popover--sheet .select__option { height: 44px; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__option--tall { height: 56px; }
+	.sigma-admin.sigma-admin .select__popover--sheet .select__group { height: 32px; }
+}
+@media (forced-colors: active) {
+	.sigma-admin.sigma-admin :is(.select__trigger, .select__search) { border-color: ButtonText; }
+	.sigma-admin.sigma-admin .select__popover { border: 1px solid CanvasText; }
+	.sigma-admin.sigma-admin .select__option.is-active { outline: 2px solid Highlight; outline-offset: -2px; }
+	.sigma-admin.sigma-admin .select__option[aria-selected="true"]::before { border-color: CanvasText; }
+	.sigma-admin.sigma-admin .select__match { background: Mark; color: MarkText; }
+	.sigma-admin.sigma-admin .select__chevron { forced-color-adjust: none; background: ButtonText; }
+}
+@media (prefers-reduced-motion: reduce) { .sigma-admin.sigma-admin .select__chevron { transition: none; } }
+/* A provider's key row carries up to three short notes (where to get a key, the constant, the hint): no paragraph gaps. */
+.sigma-admin.sigma-admin .provider .setting__control > p { margin: 0; }
+
+/* Settings → API Providers (§21.10): the rows sit in one bordered box inside the tab. */
+.sigma-admin.sigma-admin .providers__box { border: 1px solid var(--color-border-default); border-radius: var(--radius-card); background: var(--color-bg-surface); }
+/* No overflow: hidden on the box: it would clip the Add provider list. Round the first and last rows instead. */
+.sigma-admin.sigma-admin .providers__box > .providers__list > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list { border-radius: inherit; }
+.sigma-admin.sigma-admin .providers__box > .providers__list { border-top: 0; }
+.sigma-admin.sigma-admin .providers__box .empty-state { padding-block: var(--space-lg); }
+
+/* Sigma → MCP Access (§21.10). */
+.sigma-admin.sigma-admin .page-header__title.cluster { gap: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__switch { align-items: flex-start; }
+.sigma-admin.sigma-admin .mcp__saved { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; color: var(--color-success-text); font-size: var(--text-md); }
+.sigma-admin.sigma-admin .mcp__detected { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-sm); font-size: var(--text-lg); }
+.sigma-admin.sigma-admin .mcp__url { overflow-wrap: anywhere; }
+.sigma-admin.sigma-admin .mcp__list-head { display: flex; align-items: center; gap: var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__category { display: flex; flex-direction: column; gap: var(--space-xs); }
+.sigma-admin.sigma-admin .mcp__category-title { margin: var(--space-sm) 0 0; font-size: var(--text-lg); font-weight: 600; color: var(--color-text-heading); }
+.sigma-admin.sigma-admin .mcp__abilities { margin: var(--space-xs) 0 0; padding: 0; list-style: none; border: 1px solid var(--color-border-default); border-radius: var(--radius-card); }
+.sigma-admin.sigma-admin .mcp__ability { margin: 0; padding: var(--space-sm) var(--space-md); }
+.sigma-admin.sigma-admin .mcp__ability + .mcp__ability { border-top: 1px solid var(--color-border-default); }
+.sigma-admin.sigma-admin .mcp__ability-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-sm); }
+.sigma-admin.sigma-admin .mcp__ability-label { font-weight: 600; font-size: var(--text-lg); color: var(--color-text-primary); }
+.sigma-admin.sigma-admin .mcp__ability-name { font-size: var(--text-sm); color: var(--color-text-secondary); background: none; padding: 0; }
+.sigma-admin.sigma-admin .mcp__badges { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.sigma-admin.sigma-admin .mcp__ability-desc { margin: 4px 0 0; font-size: var(--text-md); color: var(--color-text-secondary); }
+.sigma-admin.sigma-admin .mcp__list--off :is(.mcp__category, .mcp__list-head .badge) { opacity: 0.55; }
+@media (max-width: 600px) { .sigma-admin.sigma-admin .mcp__badges { margin-inline-start: 0; flex-basis: 100%; } }

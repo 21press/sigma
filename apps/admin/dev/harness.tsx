@@ -32,7 +32,11 @@ w.ReactJSXRuntime = JSXRuntime;
 const q0 = new URLSearchParams( location.search );
 w.SigmaAdmin = { canManage: true, adminUrl: `${ location.origin }/wp-admin/admin.php`, homeUrl: location.origin + '/', restRoot: '/wp-json/', nonce: 'test', botName: q0.get( 'bot' ) || 'Sigma', widgetI18n: q0.get( 'lang' ) === 'de' ? { 'Ask a question': 'Stellen Sie eine Frage' } : {} };
 
-// ?notices=all: one of each notice PHP sends in SigmaAdmin.notices (sample texts for the harness).
+// ?notices=all: one of each notice PHP sends in SigmaAdmin.notices (sample texts for the harness); ?notices=moved: only
+// the §21.4 upgrade notice, as an upgraded site's Settings screen gets it.
+if ( q0.get( 'notices' ) === 'moved' ) {
+	( w.SigmaAdmin as { notices: unknown[] } ).notices = [ { id: 'providers-moved', tone: 'info', text: 'Your AI provider moved to Settings → API Providers. Nothing changed.', dismissible: true, action: { label: 'Open API Providers', url: '/wp-admin/admin.php?page=sigma#api-providers' } } ];
+}
 if ( q0.get( 'notices' ) === 'all' ) {
 	( w.SigmaAdmin as { notices: unknown[] } ).notices = [
 		{ id: 'bot-renamed', tone: 'info', text: 'Your bot is now called Sigma (it was Remy). You can change the name under AI agent → Identity.', dismissible: true },
@@ -46,20 +50,24 @@ if ( q0.get( 'notices' ) === 'all' ) {
 
 const q = new URLSearchParams( location.search );
 const root = document.getElementById( 'sigma-admin' )!;
-const screen = q.get( 'screen' ) || 'knowledge';
+// A wp-admin link (admin.php?page=…) opens its screen, as on a real site; ?screen= picks one directly.
+const PAGES: Record< string, string > = { sigma: 'settings', 'sigma-mcp': 'mcp', 'sigma-knowledge': 'knowledge', 'sigma-conversations': 'conversations' };
+const screen = q.get( 'screen' ) || PAGES[ q.get( 'page' ) || '' ] || 'knowledge';
 root.dataset.screen = screen;
 
 // The screen's first requests, answered from the page as Admin_Page::preload_paths() + rest_preload_api_request do
 // (?preload=0: no preload, every request goes to the "server").
-const PRELOAD: Record< string, string > = {
-	settings: '/sigma/v1/admin/settings',
+const PRELOAD: Record< string, string | string[] > = {
+	settings: [ '/sigma/v1/admin/settings', '/sigma/v1/admin/providers' ],
+	mcp: '/sigma/v1/admin/abilities',
 	knowledge: '/sigma/v1/admin/knowledge?page=1&per_page=20&search=&status=all',
 	conversations: '/sigma/v1/admin/conversations?page=1&per_page=20&search=&status=',
 };
 ( async () => {
 	if ( q.get( 'preload' ) !== '0' && PRELOAD[ screen ] ) {
-		const body = await mockApiFetch( { path: PRELOAD[ screen ] } );
-		apiFetch.use( apiFetch.createPreloadingMiddleware( { [ PRELOAD[ screen ] ]: { body, headers: {} } } ) );
+		const preloaded: Record< string, { body: unknown; headers: Record< string, string > } > = {};
+		for ( const path of ( [] as string[] ).concat( PRELOAD[ screen ] ) ) preloaded[ path ] = { body: await mockApiFetch( { path } ), headers: {} };
+		apiFetch.use( apiFetch.createPreloadingMiddleware( preloaded ) );
 		( window as unknown as { __kbCalls: unknown[] } ).__kbCalls.length = 0; // the page's own preload is not a request
 	}
 	const s = document.createElement( 'script' );

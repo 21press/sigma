@@ -14,7 +14,8 @@ use TwentyOnePress\Sigma\Plugin;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Three screens: Settings and Knowledge (manage_options), and Conversations (delta_assistant_view). Assets load
+ * Four screens: Settings (with its API Providers tab, §21.10), Knowledge and MCP Access (manage_options), and Conversations
+ * (delta_assistant_view). Assets load
  * only on these screens. React comes from WordPress (wp-element), never bundled.
  */
 final class Admin_Page {
@@ -22,6 +23,7 @@ final class Admin_Page {
 	public const SLUG          = 'sigma';
 	public const CONVERSATIONS = 'sigma-conversations';
 	public const KNOWLEDGE     = 'sigma-knowledge';
+	public const MCP           = 'sigma-mcp';
 
 	/**
 	 * Screen hook suffixes, set when the menu is added.
@@ -63,6 +65,10 @@ final class Admin_Page {
 			$parent = self::CONVERSATIONS;
 		}
 		self::$screens['conversations'] = (string) add_submenu_page( $parent, __( 'Conversations', 'sigma' ), __( 'Conversations', 'sigma' ), Plugin::CAP_VIEW, self::CONVERSATIONS, array( self::class, 'render' ) );
+		if ( current_user_can( 'manage_options' ) ) {
+			// §21.10: Sigma's abilities for AI agents over MCP, last in the menu.
+			self::$screens['mcp'] = (string) add_submenu_page( self::SLUG, __( 'MCP Access', 'sigma' ), __( 'MCP Access', 'sigma' ), 'manage_options', self::MCP, array( self::class, 'render' ) );
+		}
 	}
 
 	/**
@@ -70,8 +76,13 @@ final class Admin_Page {
 	 */
 	public static function render(): void {
 		$page   = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : self::SLUG; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which screen to show; no action.
-		$screen = self::CONVERSATIONS === $page ? 'conversations' : ( self::KNOWLEDGE === $page ? 'knowledge' : 'settings' );
-		if ( in_array( $screen, array( 'settings', 'knowledge' ), true ) && ! current_user_can( 'manage_options' ) ) {
+		$screen = match ( $page ) {
+			self::CONVERSATIONS => 'conversations',
+			self::KNOWLEDGE     => 'knowledge',
+			self::MCP           => 'mcp',
+			default             => 'settings',
+		};
+		if ( in_array( $screen, array( 'settings', 'knowledge', 'mcp' ), true ) && ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to manage these settings.', 'sigma' ) );
 		}
 		// 0.2.5: the screen's frame as the app draws it (no "Loading…" text, no layout jump). Its data is in the
@@ -114,7 +125,7 @@ final class Admin_Page {
 	 * The frame the app draws, with Alpha skeleton rows where the content goes: the Sigma header, the screen's
 	 * title and, on Settings, the tabs and the side panel. Escaped.
 	 *
-	 * @param string $screen settings|knowledge|conversations.
+	 * @param string $screen settings|knowledge|mcp|conversations.
 	 */
 	public static function skeleton( string $screen ): string {
 		$rows   = static function ( int $n, string $label ): string {
@@ -141,13 +152,18 @@ final class Admin_Page {
 
 		if ( 'settings' === $screen ) {
 			$tabs = '';
-			foreach ( array( __( 'Chat box', 'sigma' ), __( 'AI agent', 'sigma' ), __( 'Human support', 'sigma' ) ) as $tab ) {
+			foreach ( array( __( 'Chat box', 'sigma' ), __( 'AI agent', 'sigma' ), __( 'Human support', 'sigma' ), __( 'API Providers', 'sigma' ) ) as $tab ) {
 				$tabs .= '<span class="tabs__tab">' . esc_html( $tab ) . '</span>';
 			}
 			$body = '<div class="plugin__body"><div class="columns"><div class="columns__main"><section class="card card--flush">'
 				. $title( __( 'Settings', 'sigma' ), __( 'The chat box on your site: an AI agent that answers from your content, and your team for the rest.', 'sigma' ) )
 				. '<nav class="tabs tabs--card tabs--nav" aria-hidden="true">' . $tabs . '</nav>'
 				. '<div class="card__body">' . $rows( 8, __( 'Loading settings', 'sigma' ) ) . '</div></section></div>'
+				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
+		} elseif ( 'mcp' === $screen ) {
+			$body = '<div class="plugin__body"><div class="columns"><div class="columns__main"><section class="card card--flush">'
+				. $title( __( 'MCP Access', 'sigma' ), __( 'Let AI agents such as Claude or ChatGPT manage Sigma through MCP, signed in as a WordPress user.', 'sigma' ) )
+				. '<div class="card__body">' . $rows( 8, __( 'Loading MCP Access', 'sigma' ) ) . '</div></section></div>'
 				. '<aside class="columns__aside" aria-hidden="true"><section class="card"><div class="card__body">' . $rows( 4, '' ) . '</div></section></aside></div></div>';
 		} elseif ( 'knowledge' === $screen ) {
 			$body = '<div class="plugin__body plugin__body--full"><section class="card card--flush">'
@@ -189,13 +205,16 @@ final class Admin_Page {
 	 * The REST paths a screen requests as soon as it starts, exactly as the app asks for them (query keys in
 	 * any order: apiFetch normalises both sides).
 	 *
-	 * @param string $screen settings|knowledge|conversations.
+	 * @param string $screen settings|knowledge|mcp|conversations.
 	 * @return list<string>
 	 */
 	public static function preload_paths( string $screen ): array {
 		switch ( $screen ) {
 			case 'settings':
-				return array( '/sigma/v1/admin/settings' );
+				// §21.5: the Connection card and the API Providers tab list the providers.
+				return array( '/sigma/v1/admin/settings', '/sigma/v1/admin/providers' );
+			case 'mcp':
+				return array( '/sigma/v1/admin/abilities' );
 			case 'knowledge':
 				$paths = array( '/sigma/v1/admin/knowledge?page=1&per_page=20&search=&status=all' );
 				$edit  = isset( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which entry the drawer opens; no action.
