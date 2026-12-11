@@ -142,11 +142,12 @@ final class Admin_Page {
 		$header = '<header class="plugin__topbar"><h1 class="plugin__brand"><span class="cluster">'
 			. ( '' !== (string) $icon['url'] ? '<img class="brand-mark brand-mark--remy" src="' . esc_url( (string) $icon['url'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
 			. esc_html__( 'Sigma', 'sigma' ) . '</span></h1>'
-			// The light/dark switcher as the app draws it (moon in light, sun in dark, by data-theme), inert until the app
-			// replaces the frame: no header jump, and the right icon on the first paint.
+			// The light/dark switch as the app draws it (sun and moon, the thumb under the active one by data-theme),
+			// inert until the app replaces the frame: no header jump, and the right position on the first paint.
 			. '<div class="plugin__topbar-actions"><span class="plugin__theme-toggle" aria-hidden="true">'
-			. '<span class="theme-toggle__icon theme-toggle__icon--moon"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></svg></span>'
+			. '<span class="theme-toggle__thumb"></span>'
 			. '<span class="theme-toggle__icon theme-toggle__icon--sun"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></g></svg></span>'
+			. '<span class="theme-toggle__icon theme-toggle__icon--moon"><svg class="icon icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></svg></span>'
 			. '</span></div></header>';
 		$title = static fn( string $text, string $lead ): string => '<div class="card__header"><header class="page-header"><h2 class="page-header__title">' . esc_html( $text ) . '</h2><p class="page-header__lead">' . esc_html( $lead ) . '</p></header></div>';
 

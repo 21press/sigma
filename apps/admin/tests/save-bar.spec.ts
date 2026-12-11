@@ -84,7 +84,7 @@ test.describe( 'at 1440 × 900', () => {
 
 	test( 'dark mode: the same place, a dark surface, readable', async ( { page } ) => {
 		await dirtyShort( page );
-		await page.getByRole( 'button', { name: 'Switch to dark look' } ).click();
+		await page.getByRole( 'switch', { name: 'Dark look' } ).click();
 		await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
 		await page.waitForTimeout( 1000 );
 		await expectAtBottom( page, 'dark' );
@@ -153,4 +153,19 @@ test( 'the preview fails to load (widget blocked): its card sits above the bar, 
 	await page.getByRole( 'button', { name: 'Save changes' } ).click(); // a real click: nothing may cover it
 	await expect( page.locator( '.toast' ) ).toContainText( 'Changes saved.' );
 	await expect( bar( page ) ).toHaveCount( 0 );
+} );
+
+test( 'more room in the bar (owner, 0.3.0): 20 px above and below on desktop, 16 px on a phone; the page spacer is the bar\'s height @mobile', async ( { page }, info ) => {
+	const phone = !! info.project.use.isMobile;
+	if ( ! phone ) await page.setViewportSize( { width: 1440, height: 900 } );
+	await dirtyShort( page );
+	const pad = await page.locator( '.save-bar' ).evaluate( ( el ) => [ getComputedStyle( el ).paddingTop, getComputedStyle( el ).paddingBottom ] );
+	expect( pad ).toEqual( phone ? [ '16px', '16px' ] : [ '20px', '20px' ] ); // no home-indicator inset in the test browsers
+	// The buttons sit in the middle: as much room above Save changes as below it.
+	const b = await box( page, '.save-bar' );
+	const s = await box( page, '.save-bar .button--primary' );
+	if ( ! phone ) expect( Math.abs( ( s.y - b.y ) - ( b.y + b.height - ( s.y + s.height ) ) ) ).toBeLessThanOrEqual( 1.5 );
+	// The page keeps exactly the bar's height free at its end, so the bar never covers the last field.
+	const spacer = await page.locator( '#sigma-admin > .sigma-admin' ).evaluate( ( el ) => parseFloat( getComputedStyle( el ).paddingBottom ) );
+	expect( spacer ).toBe( Math.ceil( b.height ) );
 } );
