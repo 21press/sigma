@@ -264,7 +264,7 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 				<h3 className="card__section-title" id="da-providers-title">
 					{ __( 'API Providers', 'sigma' ) }
 				</h3>
-				<p className="setting__note">{ __( 'Your AI keys, in one place. The AI agent picks one of these providers and its model under AI agent → Connection. Each provider saves on its own.', 'sigma' ) }</p>
+				<p className="field__hint">{ __( 'Your AI keys, in one place. The AI agent picks one of these providers and its model under AI agent → Connection. Each provider saves on its own.', 'sigma' ) }</p>
 			</div>
 			<section className="providers__box" aria-labelledby="da-providers-title">
 					{ error ? (

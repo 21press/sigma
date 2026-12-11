@@ -529,3 +529,6 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .mcp__ability-desc { margin: 4px 0 0; font-size: var(--text-md); color: var(--color-text-secondary); }
 .sigma-admin.sigma-admin .mcp__list--off :is(.mcp__category, .mcp__list-head .badge) { opacity: 0.55; }
 @media (max-width: 600px) { .sigma-admin.sigma-admin .mcp__badges { margin-inline-start: 0; flex-basis: 100%; } }
+
+/* The tab's title and intro: the stack's gap spaces them, not the title's own margin. */
+.sigma-admin.sigma-admin .providers > .stack--tight > .card__section-title { margin: 0; }
