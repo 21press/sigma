@@ -29,6 +29,12 @@ final class OpenAI_Provider implements Streaming_Provider {
 	 * The lowest `reasoning_effort` each offered model accepts (the 6.2 models reject `none`). Other
 	 * models (added with the `sigma_models` filter) get none sent; `sigma_openai_request` can add it.
 	 */
+	/**
+	 * OpenRouter's reasoning efforts, lowest first (openrouter.ai/docs/use-cases/reasoning-tokens, checked on
+	 * 2026-12-11): `none` turns reasoning off; a model whose reasoning is mandatory rejects `none`.
+	 */
+	public const OPENROUTER_EFFORTS = array( 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max' );
+
 	public const REASONING = array(
 		'gpt-6-luna'    => 'none',
 		'gpt-6.1-terra' => 'none',
@@ -45,6 +51,7 @@ final class OpenAI_Provider implements Streaming_Provider {
 	 * @param string $auth         bearer | api-key (Azure) | none (a local server without a key).
 	 * @param bool   $stream_usage Ask for usage in the stream (`stream_options`); some compatible servers reject it.
 	 * @param bool   $compat       An OpenAI-compatible server: plain Chat Completions (`system`, `max_tokens`).
+	 * @param array  $reasoning    OpenRouter only: model id => the lowest reasoning effort it accepts (from Load models).
 	 */
 	public function __construct(
 		private readonly string $api_key,
@@ -52,7 +59,8 @@ final class OpenAI_Provider implements Streaming_Provider {
 		private readonly string $id = 'openai',
 		private readonly string $auth = 'bearer',
 		private readonly bool $stream_usage = true,
-		private readonly bool $compat = false
+		private readonly bool $compat = false,
+		private readonly array $reasoning = array()
 	) {}
 
 	/**
@@ -80,7 +88,31 @@ final class OpenAI_Provider implements Streaming_Provider {
 		}
 		// A local server (Ollama, LM Studio, custom) may run without a key; a hosted one may not.
 		$keyless = '' === $api_key && empty( $profile['needs_key'] );
-		return new self( $api_key, $base . '/chat/completions', $id, $keyless ? 'none' : 'bearer', ! empty( $profile['stream_usage'] ), true );
+		// OpenRouter alone takes the unified `reasoning` parameter; the other presets get none.
+		$reasoning = 'openrouter' === ( $profile['preset'] ?? '' ) ? (array) ( $profile['reasoning'] ?? array() ) : array();
+		return new self( $api_key, $base . '/chat/completions', $id, $keyless ? 'none' : 'bearer', ! empty( $profile['stream_usage'] ), true, $reasoning );
+	}
+
+	/**
+	 * The lowest reasoning effort an OpenRouter model accepts, from its entry in OpenRouter's model list
+	 * (`reasoning.mandatory`, `reasoning.supported_efforts`, `supported_parameters`); '' when it takes no reasoning
+	 * parameter. `none` unless reasoning is mandatory or `none` isn't listed; a mandatory model with no list: `minimal`.
+	 *
+	 * @param array<string, mixed> $model One model from GET /api/v1/models.
+	 */
+	public static function openrouter_effort( array $model ): string {
+		if ( ! in_array( 'reasoning', (array) ( $model['supported_parameters'] ?? array() ), true ) ) {
+			return '';
+		}
+		$info      = (array) ( $model['reasoning'] ?? array() );
+		$mandatory = ! empty( $info['mandatory'] );
+		$listed    = array_values( array_intersect( self::OPENROUTER_EFFORTS, (array) ( $info['supported_efforts'] ?? array() ) ) );
+		foreach ( $listed ? $listed : self::OPENROUTER_EFFORTS as $effort ) {
+			if ( ! ( $mandatory && 'none' === $effort ) ) {
+				return $effort;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -148,23 +180,29 @@ final class OpenAI_Provider implements Streaming_Provider {
 		$model = (string) ( $options['model'] ?? 'gpt-6-luna' );
 		$cap   = min( Provider::MAX_OUTPUT_TOKENS, max( 1, (int) ( $options['max_tokens'] ?? 900 ) ) ); // §10b: never above 1,200, reasoning included.
 		$role  = $this->compat ? 'system' : 'developer'; // Compatible servers know `system`; OpenAI prefers `developer`.
-		$body  = array(
-			'model'    => $model,
-			'messages' => array_merge(
-				array(
-					array(
-						'role'    => $role,
-						'content' => $prompt->cached,
-					),
-					array(
-						'role'    => $role,
-						'content' => $prompt->dynamic,
-					),
-				),
-				$messages
+		// One system (developer) message, the cached part first so prefix caching still matches; none when empty.
+		// Mistral, Perplexity and some local servers refuse empty content or a second system message.
+		$joined = $prompt->joined();
+		$system = '' === $joined ? array() : array(
+			array(
+				'role'    => $role,
+				'content' => $joined,
 			),
 		);
+		$body   = array(
+			'model'    => $model,
+			'messages' => array_merge( $system, Prompt::turns( $messages ) ),
+		);
 		$body[ $this->compat ? 'max_tokens' : 'max_completion_tokens' ] = $cap;
+		$effort = (string) ( $this->reasoning[ $model ] ?? '' );
+		if ( $this->compat && in_array( $effort, self::OPENROUTER_EFFORTS, true ) ) {
+			// OpenRouter (§10b): a model that reasons by default would spend the 1,200-token cap thinking and send no
+			// text. Off where it can be, else its lowest effort; `exclude` keeps the reasoning text out of the reply.
+			$body['reasoning'] = array(
+				'effort'  => $effort,
+				'exclude' => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- OpenRouter's reasoning.exclude, not a WP_Query argument.
+			);
+		}
 		if ( ! $this->compat && isset( self::REASONING[ $model ] ) ) {
 			$body['reasoning_effort'] = self::REASONING[ $model ];
 		}
