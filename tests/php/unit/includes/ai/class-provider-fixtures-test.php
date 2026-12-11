@@ -47,6 +47,7 @@ final class Provider_Fixtures_Test extends Unit_Test_Case {
 			'includes/ai/class-providers.php'
 		);
 		Functions\when( 'untrailingslashit' )->alias( static fn( string $s ): string => rtrim( $s, '/\\' ) );
+		Functions\when( 'wp_parse_url' )->alias( static fn( string $url, int $part = -1 ) => parse_url( $url, $part ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 	}
 
 	/**
@@ -208,7 +209,7 @@ final class Provider_Fixtures_Test extends Unit_Test_Case {
 	public function test_google_error_status_is_unavailable_with_the_status(): void {
 		$this->post_answers( 400, self::fixture( 'google-error-400.json' ) );
 		$error = ( new Google_Provider( 'bad' ) )->answer( new Prompt( 'R', 'P' ), self::turns(), array() );
-		$this->assertSame( 'status_400', $error->get_error_data()['reason'] );
+		$this->assertSame( 'status_401', $error->get_error_data()['reason'], 'Gemini\'s 400 API_KEY_INVALID is a refused key' );
 		$this->assertSame( 'no_key', ( new Google_Provider( '' ) )->answer( new Prompt( 'R', 'P' ), self::turns(), array() )->get_error_data()['reason'] );
 	}
 
@@ -331,10 +332,20 @@ final class Provider_Fixtures_Test extends Unit_Test_Case {
 		foreach ( array(
 			array( 429, 'google-error-429.json', 'status_429' ),
 			array( 400, 'google-error-context.json', 'context_too_small' ),
-			array( 400, 'google-error-400.json', 'status_400' ),
+			array( 400, 'google-error-400.json', 'status_401' ),
+			array( 403, 'google-error-403.json', 'status_401' ),
+			array( 400, 'google-error-400-argument.json', 'status_400' ),
 		) as [ $status, $file, $reason ] ) {
 			$this->post_answers( $status, self::fixture( $file ) );
 			$this->assertSame( $reason, ( new Google_Provider( 'g' ) )->answer( new Prompt( 'R', 'P' ), self::turns(), array() )->get_error_data()['reason'], $file );
+			$this->stream_returns(
+				array(
+					'status'     => $status,
+					'error_body' => self::fixture( $file ),
+				)
+			);
+			$streamed = ( new Google_Provider( 'g' ) )->stream( new Prompt( 'R', 'P' ), self::turns(), array(), static function (): void {}, static fn(): bool => false );
+			$this->assertSame( $reason, $streamed->get_error_data()['reason'], "{$file}, streamed" );
 		}
 	}
 
@@ -342,6 +353,10 @@ final class Provider_Fixtures_Test extends Unit_Test_Case {
 		Functions\when( 'wp_remote_post' )->justReturn( new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' ) );
 		$error = OpenAI_Provider::compatible( 'lmstudio', self::profile( 'lmstudio', 'http://localhost:1234/v1' ), '' )->answer( new Prompt( 'R', 'P' ), self::turns(), array( 'model' => 'qwen' ) );
 		$this->assertSame( 'http_error', $error->get_error_data()['reason'] );
+
+		$this->stream_returns( new \WP_Error( 'stream_http_error', 'Failed to connect', array( 'errno' => 7 ) ) );
+		$streamed = OpenAI_Provider::compatible( 'lmstudio', self::profile( 'lmstudio', 'http://localhost:1234/v1' ), '' )->stream( new Prompt( 'R', 'P' ), self::turns(), array( 'model' => 'qwen' ), static function (): void {}, static fn(): bool => false );
+		$this->assertSame( 'stream_http_error', $streamed->get_error_data()['reason'], 'streamed: the transport\'s reason (explain() reads every stream_ reason as unreachable)' );
 
 		$this->stream_returns( new \WP_Error( 'stream_timeout', 'Operation timed out', array( 'errno' => 28 ) ) );
 		foreach ( array(
@@ -382,5 +397,35 @@ final class Provider_Fixtures_Test extends Unit_Test_Case {
 		$this->assertSame( 'developer', $this->sent['body']['messages'][0]['role'] );
 		$this->assertSame( 900, $this->sent['body']['max_completion_tokens'] );
 		$this->assertSame( 'low', $this->sent['body']['reasoning_effort'] );
+	}
+
+	public function test_only_http_and_https_base_urls_are_ever_called(): void {
+		$calls = 0;
+		Functions\when( 'wp_remote_post' )->alias(
+			static function () use ( &$calls ) {
+				++$calls;
+				return new \WP_Error( 'x', 'x' );
+			}
+		);
+		Functions\when( 'apply_filters' )->alias(
+			static function ( string $hook, $value ) use ( &$calls ) {
+				return 'sigma_stream_transport' === $hook ? static function () use ( &$calls ) {
+					++$calls;
+					return new \WP_Error( 'stream_http_error', 'x' );
+				} : $value;
+			}
+		);
+		foreach ( array( 'file:///etc/passwd', 'gopher://127.0.0.1:6379/_x', 'ftp://llm.example.com/v1', 'llm.example.com/v1', '' ) as $url ) {
+			$provider = OpenAI_Provider::compatible( 'custom-1', self::profile( 'custom', $url ), 'c-key' );
+			$this->assertSame( 'bad_base_url', $provider->answer( new Prompt( 'R', 'P' ), self::turns(), array( 'model' => 'm' ) )->get_error_data()['reason'], $url );
+			$this->assertSame( 'bad_base_url', $provider->stream( new Prompt( 'R', 'P' ), self::turns(), array( 'model' => 'm' ), static function (): void {}, static fn(): bool => false )->get_error_data()['reason'], "{$url}, streamed" );
+		}
+		$this->assertSame( 0, $calls, 'no request was made' );
+	}
+
+	public function test_a_base_url_with_the_path_on_is_not_doubled(): void {
+		$this->post_answers( 200, self::fixture( 'compatible-ollama-chat.json' ) );
+		OpenAI_Provider::compatible( 'custom-1', self::profile( 'custom', 'https://llm.example.com/v1/chat/completions/' ), 'c-key' )->answer( new Prompt( 'R', 'P' ), self::turns(), array( 'model' => 'm' ) );
+		$this->assertSame( 'https://llm.example.com/v1/chat/completions', $this->sent['url'] );
 	}
 }

@@ -881,13 +881,13 @@ final class Providers {
 	}
 
 	/**
-	 * Whether Sigma has a driver for a provider. Until the Google and OpenAI-compatible drivers land
-	 * (PR 2), only Anthropic and OpenAI: another id must never reach client()'s Anthropic default.
+	 * Whether Sigma has a driver for a provider: every native, preset and custom one (§21.6), so an id
+	 * never falls through to client()'s Anthropic default.
 	 *
 	 * @param string $id Provider id.
 	 */
 	public static function has_driver( string $id ): bool {
-		return in_array( $id, self::LEGACY, true );
+		return in_array( $id, self::NATIVE, true ) || self::is_compat( $id );
 	}
 
 	/**

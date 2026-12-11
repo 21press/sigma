@@ -66,7 +66,14 @@ final class OpenAI_Provider implements Streaming_Provider {
 	 * @param string               $api_key Key, or '' for a local server.
 	 */
 	public static function compatible( string $id, array $profile, string $api_key ): self {
-		$base = untrailingslashit( (string) ( $profile['base_url'] ?? '' ) );
+		// Only http(s) ever reaches the HTTP layer or cURL (never file:, gopher: …): another scheme leaves
+		// no endpoint, and every call fails with bad_base_url. A base given with the path already on
+		// (…/chat/completions) is taken as the base.
+		$base   = (string) preg_replace( '#/chat/completions$#i', '', rtrim( trim( (string) ( $profile['base_url'] ?? '' ) ), '/' ) );
+		$scheme = strtolower( (string) wp_parse_url( $base, PHP_URL_SCHEME ) );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || '' === (string) wp_parse_url( $base, PHP_URL_HOST ) ) {
+			return new self( $api_key, '', $id, 'none', false, true );
+		}
 		if ( 'azure' === ( $profile['preset'] ?? '' ) ) {
 			$url = $base . '/openai/deployments/' . rawurlencode( (string) ( $profile['deployment'] ?? '' ) ) . '/chat/completions?api-version=' . rawurlencode( (string) ( $profile['api_version'] ?? '' ) );
 			return new self( $api_key, $url, $id, 'api-key', true, true );
@@ -106,6 +113,16 @@ final class OpenAI_Provider implements Streaming_Provider {
 	 * The `no_key` error when a key is needed and missing.
 	 */
 	private function missing_key(): ?\WP_Error {
+		if ( '' === $this->endpoint ) {
+			return new \WP_Error(
+				'ai_unavailable',
+				__( 'The provider\'s base URL must start with https:// (or http:// for this server).', 'sigma' ),
+				array(
+					'status' => 503,
+					'reason' => 'bad_base_url',
+				)
+			);
+		}
 		if ( '' !== $this->api_key || 'none' === $this->auth ) {
 			return null;
 		}

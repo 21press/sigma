@@ -284,8 +284,18 @@ final class Google_Provider implements Streaming_Provider {
 	 * @param mixed $data Decoded body.
 	 */
 	private static function status_reason( int $code, $data ): string {
-		$message = is_array( $data ) ? strtolower( (string) ( $data['error']['message'] ?? '' ) ) : '';
-		if ( 400 === $code && ( str_contains( $message, 'exceeds the maximum number of tokens' ) || ( str_contains( $message, 'context' ) && str_contains( $message, 'token' ) ) ) ) {
+		$error   = is_array( $data ) && is_array( $data['error'] ?? null ) ? $data['error'] : array();
+		$message = strtolower( (string) ( $error['message'] ?? '' ) );
+		$reasons = array();
+		foreach ( (array) ( $error['details'] ?? array() ) as $detail ) {
+			$reasons[] = is_array( $detail ) ? (string) ( $detail['reason'] ?? '' ) : '';
+		}
+		// Gemini answers a bad key with 400 INVALID_ARGUMENT (API_KEY_INVALID), and a key without access
+		// with 403 PERMISSION_DENIED: both are "the provider refused the key".
+		if ( in_array( 'API_KEY_INVALID', $reasons, true ) || str_contains( $message, 'api key not valid' ) || ( 403 === $code && 'PERMISSION_DENIED' === ( $error['status'] ?? '' ) ) ) {
+			return 'status_401';
+		}
+		if ( 400 === $code && preg_match( '/exceeds the maximum number of tokens|input token count .* exceeds/', $message ) ) {
 			return 'context_too_small';
 		}
 		return 'status_' . $code;
