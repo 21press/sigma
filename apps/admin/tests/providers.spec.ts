@@ -485,7 +485,7 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 		const r = row( page, 'ollama' );
 		await r.getByRole( 'button', { name: 'Remove provider' } ).click();
 		const dialog = page.getByRole( 'dialog', { name: 'Remove Ollama (this server)?' } );
-		await expect( dialog ).toContainText( 'Its saved address, models and last test are deleted from this site.' );
+		await expect( dialog ).toContainText( 'Its saved address, models, last test and any saved key are deleted from this site.' );
 		await expect( dialog ).not.toContainText( 'wp-config.php' ); // no key to mention
 		await dialog.getByRole( 'button', { name: 'Remove' } ).click();
 		await expect( r ).toHaveCount( 0 );
@@ -531,4 +531,21 @@ test.describe( 'Remove provider for any provider nothing uses (ARCH 96ba29ea)', 
 		await expect( a ).toContainText( 'wp-config.php' );
 		await expect( a.getByRole( 'button', { name: 'Remove provider' } ) ).toHaveCount( 0 );
 	} );
+} );
+
+test( 'a new Custom entry keeps what was typed while the screen re-renders (a toast going away) @mobile', async ( { page } ) => {
+	await page.goto( '/?screen=settings&providers=upgraded#api-providers' );
+	await page.getByRole( 'button', { name: 'Add provider' } ).click();
+	await choose( page, '#da-add-provider', /^Custom \(OpenAI-compatible\)/ );
+	await page.locator( '#da-name-custom' ).fill( 'Gateway A' );
+	await page.locator( '#da-base-url-custom' ).fill( 'https://a.example.com/v1' );
+	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
+	await expect( page.locator( '.toast' ) ).toContainText( 'Gateway A saved.' );
+	await page.getByRole( 'button', { name: 'Add provider' } ).click();
+	await choose( page, '#da-add-provider', /^Custom \(OpenAI-compatible\)/ );
+	await page.locator( '#da-name-custom' ).fill( 'Gateway B' );
+	await page.locator( '#da-base-url-custom' ).fill( 'https://b.example.com/v1' );
+	await expect( page.locator( '.toast' ) ).toHaveCount( 0, { timeout: 8000 } ); // the screen re-renders here
+	await expect( page.locator( '#da-name-custom' ) ).toHaveValue( 'Gateway B' );
+	await expect( page.locator( '#da-base-url-custom' ) ).toHaveValue( 'https://b.example.com/v1' );
 } );

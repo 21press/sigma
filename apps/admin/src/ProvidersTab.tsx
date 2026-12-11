@@ -6,7 +6,7 @@
  * (OpenAI-compatible) can be added several times (custom-<n>). Saves go to /admin/providers/*, never /admin/settings.
  * Left out on purpose (§21.1): a spend cap and embeddings.
  */
-import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from 'react';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createInterpolateElement } from '@wordpress/element';
 import { del, errorText, get, post, type ApiError } from './api';
@@ -189,8 +189,11 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 		window.addEventListener( 'beforeunload', warn );
 		return () => window.removeEventListener( 'beforeunload', warn );
 	}, [] );
+	// One draft object for the whole screen: the card resets its fields when `info.connection` changes, so a fresh
+	// object on every render (a toast going away, a list update) wiped what the admin was typing into a new Custom entry.
+	const draftCustom = useMemo( newCustom, [] );
 	const replace = ( item: ProviderInfo ) => setList( ( l ) => ( l ?? [] ).map( ( p ) => ( p.id === item.id ? { ...p, ...item } : p ) ) );
-	const current = adding === NEW_CUSTOM ? newCustom() : list?.find( ( p ) => p.id === ( adding ?? open ) );
+	const current = adding === NEW_CUSTOM ? draftCustom : list?.find( ( p ) => p.id === ( adding ?? open ) );
 	/** Unsaved edits in the open card: ask first, then go. */
 	const guard = ( go: () => void ) => {
 		if ( dirty.current && current ) setAsk( { label: labelOf( current ), go } );
@@ -202,7 +205,7 @@ export function ProvidersTab( { setToast, dirty, onChanged }: { setToast: ( t: s
 	};
 	const rows = ( list ?? [] ).filter( isSetUp ).sort( ( a, b ) => labelOf( a ).localeCompare( labelOf( b ) ) );
 	// The Add list: every provider not set up yet, in the server's order, and Custom always.
-	const free = [ ...( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding ), ...( adding === NEW_CUSTOM ? [] : [ newCustom() ] ) ];
+	const free = [ ...( list ?? [] ).filter( ( p ) => ! isSetUp( p ) && p.id !== adding ), ...( adding === NEW_CUSTOM ? [] : [ draftCustom ] ) ];
 	const section = ( p: ProviderInfo, isNew = false ) => (
 		<ProviderSection
 			key={ p.id }
@@ -703,7 +706,7 @@ function ProviderSection( { info, names, isNew, savedNote, onDirty, onCancel, on
 							custom
 								? __( 'Its name, address and key are deleted from this site.', 'sigma' )
 								: local
-									? __( 'Its saved address, models and last test are deleted from this site.', 'sigma' )
+									? __( 'Its saved address, models, last test and any saved key are deleted from this site.', 'sigma' )
 									: native
 									? __( 'Its saved key and last test are deleted from this site. A key in wp-config.php or WordPress Connectors stays where it is.', 'sigma' )
 									: __( 'Its saved address, key, models and last test are deleted from this site. A key in wp-config.php or WordPress Connectors stays where it is.', 'sigma' )
