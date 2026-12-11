@@ -40,6 +40,7 @@ define( 'P21_SIGMA_DIR', __DIR__ );
 
 require_once __DIR__ . '/includes/class-hooks.php';
 require_once __DIR__ . '/includes/class-config.php';
+require_once __DIR__ . '/includes/class-connectors.php';
 require_once __DIR__ . '/includes/class-schema.php';
 require_once __DIR__ . '/includes/class-settings.php';
 require_once __DIR__ . '/includes/class-pricing.php';
@@ -64,6 +65,7 @@ require_once __DIR__ . '/includes/ai/class-stream-transport.php';
 require_once __DIR__ . '/includes/ai/class-anthropic-provider.php';
 require_once __DIR__ . '/includes/ai/class-openai-provider.php';
 require_once __DIR__ . '/includes/ai/class-mock-provider.php';
+require_once __DIR__ . '/includes/ai/class-providers.php';
 require_once __DIR__ . '/includes/ai/class-link-filter.php';
 require_once __DIR__ . '/includes/ai/class-answerer.php';
 require_once __DIR__ . '/includes/mail/class-transport.php';

@@ -54,6 +54,10 @@ final class Schema {
 		if ( (int) get_option( self::OPTION, 0 ) < self::VERSION ) {
 			self::install();
 		}
+		// §21.4: the 0.2.5 provider and keys move into the provider store, once (one autoloaded read after).
+		if ( class_exists( AI\Providers::class, false ) ) {
+			AI\Providers::maybe_migrate();
+		}
 	}
 
 	/**

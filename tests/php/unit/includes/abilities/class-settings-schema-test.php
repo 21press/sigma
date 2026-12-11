@@ -74,6 +74,7 @@ final class Settings_Schema_Test extends Unit_Test_Case {
 				'integer' => 'integer',
 				'string'  => 'string',
 				'array'   => 'array',
+				'object'  => 'array', // provider_models (§21.3): a map, PHP's array.
 			)[ $field['type'] ];
 			$this->assertSame( $expected, gettype( $defaults[ $key ] ), "{$key}: the type matches the default" );
 		}

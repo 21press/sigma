@@ -11,6 +11,7 @@ declare( strict_types=1 );
 namespace TwentyOnePress\Sigma\Services;
 
 use TwentyOnePress\Sigma\AI\Answerer;
+use TwentyOnePress\Sigma\AI\Providers;
 use TwentyOnePress\Sigma\Conversations\Repository;
 use TwentyOnePress\Sigma\Security\Rate_Limiter;
 use TwentyOnePress\Sigma\Settings;
@@ -40,10 +41,10 @@ final class Ai_Service {
 				'models'  => Settings::models()[ $provider ] ?? array(),
 			);
 		}
-		$provider = (string) Settings::get( 'provider' );
+		$choice = Providers::choice();
 		return array(
-			'provider'  => $provider,
-			'model'     => Settings::model( $provider ),
+			'provider'  => $choice['provider'],
+			'model'     => $choice['model'],
 			'providers' => $providers,
 		);
 	}
@@ -90,17 +91,21 @@ final class Ai_Service {
 	 * @return array{ready: bool, ai_status: string, provider: string, model: string, key: array{set: bool, source: string}}
 	 */
 	public static function status(): array {
-		$provider = (string) Settings::get( 'provider' );
-		$reason   = Answerer::unavailable_reason();
+		$choice = Providers::choice(); // §21.5: the agent's provider.
+		$reason = Answerer::unavailable_reason();
+		$key    = Providers::exists( $choice['provider'] ) ? Providers::status( $choice['provider'] ) : array(
+			'set'    => false,
+			'source' => 'none',
+		);
 		return array(
 			'ready'     => '' === $reason,
 			'ai_status' => $reason,
-			'provider'  => $provider,
-			'model'     => Settings::model( $provider ),
-			// The mock provider needs no key: not set, and `ready` says it can answer.
-			'key'       => isset( Settings::KEY_CONSTANTS[ $provider ] ) ? Settings::secret_status( $provider . '_key' ) : array(
-				'set'    => false,
-				'source' => 'none',
+			'provider'  => $choice['provider'],
+			'model'     => $choice['model'],
+			// The mock provider needs no key: not set, and `ready` says it can answer. Never the last 4 here.
+			'key'       => array(
+				'set'    => (bool) $key['set'],
+				'source' => (string) $key['source'],
 			),
 		);
 	}

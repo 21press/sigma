@@ -316,7 +316,7 @@ final class Abuse_Hardening_Test extends Integration_Test_Case {
 		$this->assertSame( 1, Repository::counter_get( 'rl:ask_global_hour:global' ) );
 		$this->assertGreaterThan( 0, \TwentyOnePress\Sigma\Usage::month()['calls'] );
 
-		$this->settings( array( 'anthropic_key' => '' ) ); // No key: nothing can reach the provider.
+		add_filter( 'sigma_api_key', '__return_empty_string' ); // No key: nothing can reach the provider. (§21.5: the key in use can't be removed.)
 		[ $uuid2, $token2 ] = $this->conversation();
 		$this->assertSame( 503, $this->ask( $uuid2, $token2 )->get_status() );
 		$this->assertSame( 0, Repository::counter_get( 'rl:ask_hour:c:' . $uuid2 ), 'refunded' );

@@ -174,18 +174,32 @@ final class Privacy {
 	}
 
 	/**
+	 * The processor the policy text names (§21.5): the agent's provider; a custom one by its name and
+	 * host. Before a provider is chosen (or with the local test provider), a generic name.
+	 */
+	public static function provider_name(): string {
+		$id = \TwentyOnePress\Sigma\AI\Providers::choice()['provider'];
+		if ( '' === $id || 'mock' === $id || ! \TwentyOnePress\Sigma\AI\Providers::exists( $id ) ) {
+			return __( 'our AI provider', 'sigma' );
+		}
+		$label = \TwentyOnePress\Sigma\AI\Providers::label( $id );
+		if ( 'custom' === \TwentyOnePress\Sigma\AI\Providers::kind( $id ) ) {
+			$host = \TwentyOnePress\Sigma\AI\Providers::host( $id );
+			return '' !== $host && $host !== $label ? sprintf( '%1$s (%2$s)', $label, $host ) : $label;
+		}
+		return $label;
+	}
+
+	/**
 	 * Suggested privacy policy text, naming the AI provider as a processor.
 	 */
 	public static function policy_text(): void {
 		if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
 			return;
 		}
-		$provider = match ( (string) Settings::get( 'provider' ) ) {
-			'openai' => 'OpenAI',
-			default  => 'Anthropic',
-		};
-		$days = (int) Settings::get( 'retention_days' );
-		$text = '<p>' . sprintf(
+		$provider = self::provider_name();
+		$days     = (int) Settings::get( 'retention_days' );
+		$text     = '<p>' . sprintf(
 			/* translators: 1: AI provider, 2: days. */
 			esc_html__( 'Our help chat answers questions with AI using our public documentation. The text you type in the chat is sent to %1$s, which processes it on our behalf to write an answer; your name and email are not sent to them. Chats are stored on this site for %2$d days after the last message, then deleted.', 'sigma' ),
 			esc_html( $provider ),
