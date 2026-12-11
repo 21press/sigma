@@ -24,7 +24,8 @@ export interface AbilitiesResponse {
 	forced: boolean | null;
 	count: number;
 	/** What's active on this site: the Delta theme (its MCP gateway), the WordPress MCP Adapter plugin. */
-	mcp: { delta: boolean; adapter: boolean };
+	/** §21.10: booleans. A string for delta is taken as the gateway URL the server already built. */
+	mcp: { delta: boolean | string; adapter: boolean };
 	categories: { slug: string; label: string; description: string; abilities: AbilityInfo[] }[];
 }
 
@@ -106,7 +107,8 @@ function McpBody( { data, setData }: { data: AbilitiesResponse; setData: ( d: Ab
 			setState( { busy: false, saved: false, error: errorText( e ) } );
 		}
 	};
-	const delta = data.mcp?.delta;
+	const delta = !! data.mcp?.delta;
+	const gateway = typeof data.mcp?.delta === 'string' && data.mcp.delta ? data.mcp.delta : deltaGateway();
 	const adapter = data.mcp?.adapter;
 	return (
 		<Sections>
@@ -144,7 +146,7 @@ function McpBody( { data, setData }: { data: AbilitiesResponse; setData: ( d: Ab
 							<div className="mcp__detected">
 								<span className="badge badge--success">{ __( 'Delta theme', 'sigma' ) }</span>
 								<span>{ __( 'Its MCP gateway:', 'sigma' ) }</span>
-								<code className="mcp__url">{ deltaGateway() }</code>
+								<code className="mcp__url">{ gateway }</code>
 							</div>
 						) }
 						{ adapter && (
