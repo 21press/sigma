@@ -644,7 +644,13 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .card__heading { gap: var(--space-sm); }
 .sigma-admin.sigma-admin .page-header { gap: var(--space-sm); }
 /* Setup: the Sigma lockup above the steps (owner, 0.3.0). The mark at 40 px and the name scaled with it, centred,
-   --gap-section (24 px) above the stepper; it takes the page's top room (40 → 24 px) instead of pushing the card down. */
+   --space-xl (40 px, owner 0.3.0) above the stepper; it takes the page's top room (40 → 24 px) instead of pushing the card down. */
 .sigma-admin.sigma-admin .onboarding:has(.onboarding__brand) { padding-top: var(--space-lg); }
-.sigma-admin.sigma-admin .onboarding__brand { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); font-size: var(--heading-xl); }
+.sigma-admin.sigma-admin .onboarding__brand { display: flex; align-items: center; justify-content: center; gap: var(--space-sm); font-size: var(--heading-xl); margin-block-end: calc(var(--space-xl) - var(--gap-section)); } /* + the panel's gap = --space-xl */
 .sigma-admin.sigma-admin .onboarding__brand .brand-mark { width: 40px; height: 40px; }
+/* The Sigma logo in the dark look (owner, 0.3.0). A built-in icon comes as two discs (PHP: the light accent and
+   the dark-scheme accent, at least 3:1 on the dark surfaces); one shows by data-theme, in the PHP frame too, so
+   there is no flash. The harness's own mark (no remyIcon) takes Sigma's teal 20% lighter with a dark mark. */
+.sigma-admin.sigma-admin:not([data-theme="dark"]) .brand-mark--dark,
+.sigma-admin.sigma-admin[data-theme="dark"] .brand-mark--light { display: none; }
+.sigma-admin.sigma-admin[data-theme="dark"] { --sigma-disc: #71b0b1; --sigma-disc-ink: #15171b; }

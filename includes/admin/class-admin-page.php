@@ -140,7 +140,9 @@ final class Admin_Page {
 		};
 		$icon   = Remy_Icon::header_icon();
 		$header = '<header class="plugin__topbar"><h1 class="plugin__brand"><span class="cluster">'
-			. ( '' !== (string) $icon['url'] ? '<img class="brand-mark brand-mark--remy" src="' . esc_url( (string) $icon['url'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
+			. ( '' !== (string) $icon['url'] ? '<img class="brand-mark brand-mark--remy' . ( isset( $icon['url_dark'] ) ? ' brand-mark--light' : '' ) . '" src="' . esc_url( (string) $icon['url'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
+			// The dark look's disc (owner, 0.3.0): both are in the frame and CSS shows one by data-theme, so no flash.
+			. ( isset( $icon['url_dark'] ) ? '<img class="brand-mark brand-mark--remy brand-mark--dark" src="' . esc_url( (string) $icon['url_dark'], array( 'http', 'https', 'data' ) ) . '" alt="" width="24" height="24" />' : '' )
 			. esc_html__( 'Sigma', 'sigma' ) . '</span></h1>'
 			// The light/dark switch as the app draws it (sun and moon, the thumb under the active one by data-theme),
 			// inert until the app replaces the frame: no header jump, and the right position on the first paint.

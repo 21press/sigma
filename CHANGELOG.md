@@ -35,6 +35,7 @@
 - The open provider's accent is a straight bar that stops short of the rounded corners (on the right in right-to-left languages), and on MCP Access the headings line up with their counts.
 - After **Save changes**, keyboard focus moves to "Changes saved." and then back to the setting you changed, instead of being lost.
 - The sidebar card is now **Made by team Delta**, with one **About Delta** button. The setup steps show the Sigma logo above the steps, and headings have a little more room above their descriptions.
+- In the admin's dark look, the Sigma logo uses your dark-scheme accent colour (Chat box → dark accent), lightened when needed so it stands out on the dark background, in the header of every Sigma screen, in the setup steps and while the page loads.
 
 **Fixes**
 - Settings' live preview no longer covers the settings: from 1280 to 1440 px wide it starts closed, and at 1600 px and wider it opens beside them.

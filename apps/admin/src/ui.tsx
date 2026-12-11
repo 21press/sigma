@@ -307,8 +307,18 @@ export function Spinner() {
  * Decorative beside the visible name "Sigma" (alt="", aria-hidden). Size from CSS (.brand-mark, .brand--lg).
  */
 export function BrandMark( { size = 24 }: { size?: number } ) {
-	return window.SigmaAdmin?.remyIcon?.url ? (
-		<img className="brand-mark brand-mark--remy" src={ window.SigmaAdmin.remyIcon.url } alt="" width={ size } height={ size } />
+	const icon = window.SigmaAdmin?.remyIcon;
+	if ( icon?.url && icon.url_dark ) {
+		// A built-in: the light and the dark look's disc (owner, 0.3.0); CSS shows one by data-theme.
+		return (
+			<>
+				<img className="brand-mark brand-mark--remy brand-mark--light" src={ icon.url } alt="" width={ size } height={ size } />
+				<img className="brand-mark brand-mark--remy brand-mark--dark" src={ icon.url_dark } alt="" width={ size } height={ size } />
+			</>
+		);
+	}
+	return icon?.url ? (
+		<img className="brand-mark brand-mark--remy" src={ icon.url } alt="" width={ size } height={ size } />
 	) : (
 		<svg className="brand-mark" aria-hidden="true">
 			<use href="#da-i-assistant" />

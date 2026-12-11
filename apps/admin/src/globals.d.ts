@@ -12,7 +12,7 @@ interface AppNoticeData {
 declare global {
 	type AppNotice = AppNoticeData;
 	interface Window {
-		SigmaAdmin: { canManage: boolean; adminUrl: string; homeUrl: string; restRoot: string; nonce: string; remyIcon?: { kind: 'builtin' | 'image'; url: string }; botName?: string; widgetI18n?: Record< string, string >; notices?: AppNoticeData[] };
+		SigmaAdmin: { canManage: boolean; adminUrl: string; homeUrl: string; restRoot: string; nonce: string; remyIcon?: { kind: 'builtin' | 'image'; url: string; url_dark?: string }; botName?: string; widgetI18n?: Record< string, string >; notices?: AppNoticeData[] };
 	}
 }
 export {};
