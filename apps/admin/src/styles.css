@@ -30,7 +30,10 @@
 body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 @media (max-width: 960px) { body.auto-fold .sigma-admin.sigma-admin { --sb-menu: 36px; } }
 @media (max-width: 782px) { :is(body, body.folded, body.auto-fold) .sigma-admin.sigma-admin { --sb-menu: 0px; } }
+/* Alpha ca3701f made its bar sticky with the buttons on the right (for screens whose content scrolls in a frame);
+   Sigma's bar stays pinned to the window, buttons on the left (§21.11, PR #14). */
 .sigma-admin.sigma-admin .save-bar {
+	position: fixed;
 	left: var(--sb-menu);
 	right: 0;
 	padding-left: max(var(--space-lg), calc(var(--preview-clear-left, 0px) - var(--sb-menu)));
@@ -46,6 +49,7 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 .sigma-admin.sigma-admin:has(.save-bar) { padding-bottom: var(--save-bar-height, 0px); }
 /* Everything on the left: [Save changes] [Discard], then the message, which wraps under the buttons on a phone. */
 .sigma-admin.sigma-admin .save-bar__message { min-width: 0; }
+.sigma-admin.sigma-admin .save-bar__actions { margin-left: 0; justify-content: flex-start; }
 
 /* The plugin icon next to the name in the top bar (assets/plugin-icon.svg, in the sprite). */
 .sigma-admin.sigma-admin .brand-mark {
@@ -385,19 +389,19 @@ body.folded .sigma-admin.sigma-admin { --sb-menu: 36px; }
 
 /* Dark mode covers the whole wp-admin page on Sigma's screens (owner, 0.2.5), not only the app's own box: below a
    short screen (an empty Conversations list) and under the last card (#wpbody-content's 65px padding and the footer),
-   wp-admin's light page background showed. The body takes the Alpha dark canvas (--gray-900, #1d2327; the tokens
+   wp-admin's light page background showed. The body takes the Alpha dark canvas (--gray-900, #1e1e1e since Alpha ca3701f; the tokens
    are scoped to .sigma-admin, so the value is repeated here). :has() follows the app's own data-theme, also on the
    PHP frame's first paint; the html[data-theme] form (set by the app) covers browsers without :has(). This file
    loads only on Sigma's screens. */
 body:has(#sigma-admin .sigma-admin[data-theme="dark"]),
 html[data-theme="dark"] body.wp-admin {
-	background: #1d2327;
+	background: #1e1e1e;
 	color-scheme: dark;
 }
 
 body:has(#sigma-admin .sigma-admin[data-theme="dark"]) #wpfooter,
 html[data-theme="dark"] body.wp-admin #wpfooter {
-	color: #a7aaad;
+	color: #949494; /* --gray-450, the dark secondary text */
 }
 @media (max-width: 600px) { .sigma-admin.sigma-admin .save-bar__message { flex-basis: 100%; } }
 
@@ -479,7 +483,7 @@ html[data-theme="dark"] body.wp-admin #wpfooter {
 .sigma-admin.sigma-admin .select__popover--up { top: auto; bottom: calc(100% + 4px); }
 .sigma-admin.sigma-admin .select__search-row { padding: var(--space-sm); border-bottom: 1px solid var(--color-border-default); }
 .sigma-admin.sigma-admin .select__search { width: 100%; height: 32px; margin: 0; padding: 0 10px 0 32px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-input); background: var(--color-bg-surface) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23646970" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>') no-repeat left 8px center / 16px; color: var(--color-text-primary); font-family: var(--font-family); font-size: var(--text-lg); box-shadow: none; }
-.sigma-admin[data-theme="dark"] .select__search { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23a7aaad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>'); }
+.sigma-admin[data-theme="dark"] .select__search { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23949494" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>'); }
 [dir="rtl"] .sigma-admin.sigma-admin .select__search { padding: 0 32px 0 10px; background-position: right 8px center; }
 .sigma-admin.sigma-admin .select__search::placeholder { color: var(--color-text-secondary); opacity: 1; }
 .sigma-admin.sigma-admin .select__list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; outline: 0; }

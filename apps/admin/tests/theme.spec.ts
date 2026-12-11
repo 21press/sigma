@@ -109,8 +109,8 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="dark"]' ) ).toBeVisible();
-	await expect.poll( appBg ).toBe( 'rgb(29, 35, 39)' );
-	await expect.poll( bodyBg ).toBe( 'rgb(29, 35, 39)' ); // the page itself, the same as the app's canvas
+	await expect.poll( appBg ).toBe( 'rgb(30, 30, 30)' );
+	await expect.poll( bodyBg ).toBe( 'rgb(30, 30, 30)' ); // the page itself, the same as the app's canvas
 	// The bottom of the window, below the app's box on this tall viewport: what paints there is the body, dark.
 	const below = await page.evaluate( () => {
 		const app = document.querySelector( '.sigma-admin' ) as HTMLElement;
@@ -122,7 +122,7 @@ test( 'dark mode covers the whole page: under a short screen and below the last 
 	expect( below.hit ).toBe( 'page' );
 
 	await page.reload();
-	await expect.poll( bodyBg ).toBe( 'rgb(29, 35, 39)' ); // also right after a reload
+	await expect.poll( bodyBg ).toBe( 'rgb(30, 30, 30)' ); // also right after a reload
 
 	await toggle( page ).click();
 	await expect( page.locator( '.sigma-admin[data-theme="light"]' ) ).toBeVisible();
